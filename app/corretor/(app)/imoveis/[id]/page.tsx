@@ -4,6 +4,8 @@ import BotaoCopiar from "@/components/corretor/BotaoCopiar";
 import BotaoEnviarImovel from "@/components/corretor/BotaoEnviarImovel";
 import BotaoSelecionar from "@/components/corretor/BotaoSelecionar";
 import BotaoDuplicar from "@/components/corretor/BotaoDuplicar";
+import ConfirmarExclusao from "@/components/corretor/ConfirmarExclusao";
+import { excluirImovelDoApp } from "@/app/corretor/actions";
 import LinkEditar from "@/components/corretor/LinkEditar";
 import Miniatura from "@/components/corretor/Miniatura";
 import Galeria from "@/components/public/Galeria";
@@ -114,6 +116,19 @@ export default async function FichaImovel({ params }: { params: { id: string } }
       </section>
 
       <BotaoDuplicar id={imovel.id} />
+      <ConfirmarExclusao
+        rotulo="Excluir imóvel"
+        nome={imovel.titulo}
+        avisos={[
+          "O imóvel e as fotos são apagados de vez.",
+          "Links deste imóvel já enviados deixam de abrir.",
+          "Seleções já enviadas passam a abrir sem ele.",
+          "Ele sai das sugestões, favoritos e marcações dos clientes.",
+          "Para só tirar do site, desligue \"Publicado\".",
+        ]}
+        excluir={excluirImovelDoApp.bind(null, imovel.id)}
+        retirarDaSelecao={imovel.id}
+      />
     </div>
   );
 }

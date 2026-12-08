@@ -22,6 +22,8 @@ import {
   apagarTodasFotos,
   duplicar,
   editarImovel,
+  excluirClienteDoApp,
+  excluirImovelDoApp,
   ordenarFotos,
   salvarLegenda,
   trocarArquivoFoto,
@@ -87,6 +89,7 @@ beforeEach(() => {
     { id: "f2", imovel_id: A, url: `${A}/2.jpg`, ordem: 1, legenda: "Sala" },
     { id: "f3", imovel_id: B, url: `${B}/3.jpg`, ordem: 0, legenda: null }
   );
+  fake.db.clientes = [{ id: A, nome: "Maria", whatsapp: "(73) 99999-8888" }];
 });
 
 const fotos = () => fake.db.imovel_fotos;
@@ -110,6 +113,8 @@ describe("acesso", () => {
     ["trocarArquivoFoto", () => trocarArquivoFoto(arquivo("f1"))],
     ["ordenarFotos", () => ordenarFotos(A, ["f2", "f1"])],
     ["salvarLegenda", () => salvarLegenda(A, "f1", "Fachada")],
+    ["excluirImovelDoApp", () => excluirImovelDoApp(A, "EXCLUIR")],
+    ["excluirClienteDoApp", () => excluirClienteDoApp(A, "EXCLUIR")],
   ];
 
   it.each(chamadas)("%s: fora de CORRETOR_USER_IDS não grava nada", async (_nome, chamar) => {
@@ -255,6 +260,37 @@ describe("duplicar", () => {
     expect(resultado).toMatchObject({ ok: true });
     const copia = linha((resultado as { id: string }).id);
     expect(copia).toMatchObject({ titulo: "Casa no Centro (cópia)", publicado: false });
+  });
+});
+
+describe("exclusões", () => {
+  it("sem a palavra EXCLUIR nada é apagado", async () => {
+    for (const palavra of ["", "excluir", "sim"]) {
+      expect(await excluirImovelDoApp(A, palavra)).toMatchObject({ ok: false });
+      expect(await excluirClienteDoApp(A, palavra)).toMatchObject({ ok: false });
+    }
+    expect(fake.db.imoveis).toHaveLength(2);
+    expect(fake.db.clientes).toHaveLength(1);
+    expect(fake.storage.remove).not.toHaveBeenCalled();
+  });
+
+  it("excluir imóvel apaga os arquivos das fotos e depois o imóvel", async () => {
+    await expect(excluirImovelDoApp(A, "EXCLUIR")).rejects.toThrow("NEXT_REDIRECT");
+    expect(fake.storage.remove).toHaveBeenCalledWith([`${A}/1.jpg`, `${A}/2.jpg`]);
+    expect(fake.db.imoveis.map((i) => i.id)).toEqual([B]);
+    expect(fotos().map((f) => f.id)).toEqual(["f3"]);
+  });
+
+  it("se as fotos não saírem do storage, o imóvel não é excluído", async () => {
+    fake.storage.remove.mockResolvedValueOnce({ data: null, error: { message: "sem rede" } });
+    expect(await excluirImovelDoApp(A, "EXCLUIR")).toMatchObject({ ok: false });
+    expect(fake.db.imoveis).toHaveLength(2);
+    expect(fotos()).toHaveLength(3);
+  });
+
+  it("excluir cliente", async () => {
+    await expect(excluirClienteDoApp(A, "EXCLUIR")).rejects.toThrow("NEXT_REDIRECT");
+    expect(fake.db.clientes).toHaveLength(0);
   });
 });
 

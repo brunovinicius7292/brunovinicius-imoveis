@@ -5,6 +5,7 @@
 // sozinho não basta.
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { exigirCorretor } from "@/lib/corretor/sessao";
 import * as repositorio from "@/lib/corretor/repositorio";
 import { validarCliente, validarImovel, CAMPOS_IMOVEL, Linha } from "@/lib/corretor/validacao";
@@ -14,11 +15,13 @@ import {
   duplicarImovel,
   enviarFotos,
   excluirFoto,
+  excluirImovel,
   excluirTodasFotos,
   ImovelFormDados,
   reordenarFotos,
   substituirFoto,
 } from "@/app/(admin)/admin/imoveis/actions";
+import { excluirCliente } from "@/app/(admin)/admin/clientes/actions";
 import { compartilharSelecao } from "@/app/minha-selecao/actions";
 import { obterUrlSite } from "@/lib/utils/site";
 
@@ -345,4 +348,51 @@ export async function criarLinkSelecao(
     return { ok: false, erro: resultado.erro ?? "Não foi possível gerar o link." };
   }
   return { ok: true, url: `${obterUrlSite()}/selecao/${resultado.codigo}`, quantidade: validos.length };
+}
+
+// Exclusões: só com a palavra digitada, conferida também no servidor. Em caso
+// de sucesso redirecionam, para a ficha apagada não ser recarregada.
+const SEM_CONFIRMACAO = { ok: false as const, erro: "Digite EXCLUIR para confirmar." };
+
+export async function excluirImovelDoApp(
+  id: string,
+  confirmacao: string
+): Promise<{ ok: false; erro: string }> {
+  const banco = await exigirCorretor();
+  if (confirmacao !== "EXCLUIR") return SEM_CONFIRMACAO;
+  if (!repositorio.ehUuid(id) || !(await repositorio.buscarImovel(banco, id))) {
+    return { ok: false, erro: "Imóvel não encontrado." };
+  }
+
+  // A exclusão do painel admin não apaga os arquivos: remove as fotos antes,
+  // com a função de fotos do próprio painel.
+  const fotos = await excluirTodasFotos(id);
+  if (!fotos.sucesso) {
+    console.error("Erro ao apagar fotos (corretor):", fotos.erro);
+    return { ok: false, erro: "Não foi possível apagar as fotos. O imóvel não foi excluído." };
+  }
+  const resultado = await excluirImovel(id);
+  if (!resultado.sucesso) {
+    console.error("Erro ao excluir imóvel (corretor):", resultado.erro);
+    return { ok: false, erro: "As fotos foram apagadas, mas o imóvel não. Tente excluir de novo." };
+  }
+  revalidatePath("/corretor/imoveis");
+  redirect("/corretor/imoveis");
+}
+
+export async function excluirClienteDoApp(
+  id: string,
+  confirmacao: string
+): Promise<{ ok: false; erro: string }> {
+  await exigirCorretor();
+  if (confirmacao !== "EXCLUIR") return SEM_CONFIRMACAO;
+  if (!repositorio.ehUuid(id)) return { ok: false, erro: "Cliente inválido." };
+
+  const resultado = await excluirCliente(id);
+  if (!resultado.sucesso) {
+    console.error("Erro ao excluir cliente (corretor):", resultado.erro);
+    return { ok: false, erro: "Não foi possível excluir o cliente." };
+  }
+  revalidatePath("/corretor/clientes");
+  redirect("/corretor/clientes");
 }

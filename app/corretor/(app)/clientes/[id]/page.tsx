@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BotaoCopiar from "@/components/corretor/BotaoCopiar";
+import ConfirmarExclusao from "@/components/corretor/ConfirmarExclusao";
+import { excluirClienteDoApp } from "@/app/corretor/actions";
 import { UsarClienteNoEnvio } from "@/components/corretor/BarraSelecao";
 import { CartaoImovel } from "@/components/corretor/Cartoes";
 import { resumirImovel } from "@/components/corretor/resumos";
@@ -82,6 +84,17 @@ export default async function FichaCliente({ params }: { params: { id: string } 
           />
         ))}
       </section>
+
+      <ConfirmarExclusao
+        rotulo="Excluir cliente"
+        nome={cliente.nome}
+        avisos={[
+          "O cadastro é apagado de vez.",
+          "Favoritos, imóveis ocultos, marcações de enviado e o histórico de atividades vão junto.",
+          "Links de seleção já enviados continuam abrindo.",
+        ]}
+        excluir={excluirClienteDoApp.bind(null, cliente.id)}
+      />
     </div>
   );
 }
