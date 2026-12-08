@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cartao } from "@/components/corretor/estilos";
 import { definirPublicado } from "@/app/corretor/actions";
@@ -10,6 +10,8 @@ export default function InterruptorPublicado({ id, publicado }: { id: string; pu
   const [ligado, setLigado] = useState(publicado);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // O valor também muda pela tela de edição.
+  useEffect(() => setLigado(publicado), [publicado]);
 
   async function alternar() {
     const novo = !ligado;

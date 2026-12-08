@@ -3,13 +3,15 @@ import AdicionarFotos from "@/components/corretor/AdicionarFotos";
 import BotaoCopiar from "@/components/corretor/BotaoCopiar";
 import BotaoEnviarImovel from "@/components/corretor/BotaoEnviarImovel";
 import BotaoSelecionar from "@/components/corretor/BotaoSelecionar";
+import BotaoDuplicar from "@/components/corretor/BotaoDuplicar";
+import LinkEditar from "@/components/corretor/LinkEditar";
 import Miniatura from "@/components/corretor/Miniatura";
 import Galeria from "@/components/public/Galeria";
 import InterruptorPublicado from "@/components/corretor/InterruptorPublicado";
 import VideoImovel from "@/components/corretor/VideoImovel";
 import { CartaoCliente } from "@/components/corretor/Cartoes";
 import { resumirCliente } from "@/components/corretor/resumos";
-import { cartao } from "@/components/corretor/estilos";
+import { botao, cartao } from "@/components/corretor/estilos";
 import { exigirCorretor } from "@/lib/corretor/sessao";
 import { buscarImovel, clientesCompativeis, ehUuid } from "@/lib/corretor/repositorio";
 import { getFotosDoImovel } from "@/lib/supabase/imoveis";
@@ -59,7 +61,10 @@ export default async function FichaImovel({ params }: { params: { id: string } }
         <p className="text-xs text-navy-400">Cadastrado em {formatarDataHora(imovel.criadoEm)}</p>
       </div>
 
-      <InterruptorPublicado id={imovel.id} publicado={imovel.publicado === true} />
+      <LinkEditar href={`/corretor/imoveis/${imovel.id}/editar`} className={botao}>
+        Editar
+      </LinkEditar>
+      <InterruptorPublicado id={imovel.id} publicado={publicado} />
       <BotaoCopiar texto={linkPublico} rotulo="Copiar link do imóvel" />
       <BotaoSelecionar id={imovel.id} publicado={publicado} />
       {!publicado && (
@@ -104,6 +109,8 @@ export default async function FichaImovel({ params }: { params: { id: string } }
           </div>
         ))}
       </section>
+
+      <BotaoDuplicar id={imovel.id} />
     </div>
   );
 }

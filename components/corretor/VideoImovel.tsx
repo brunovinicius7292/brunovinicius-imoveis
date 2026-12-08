@@ -1,7 +1,7 @@
 "use client";
 
 // Vídeo do imóvel na ficha: assistir, abrir no YouTube e trocar ou remover.
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Campo } from "@/components/ui/CampoFormulario";
 import { botaoClaro, campo, cartao } from "@/components/corretor/estilos";
@@ -16,6 +16,8 @@ import {
 export default function VideoImovel({ id, titulo, link }: { id: string; titulo: string; link: string }) {
   const router = useRouter();
   const [valor, setValor] = useState(link);
+  // O link também muda pela tela de edição.
+  useEffect(() => setValor(link), [link]);
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<{ erro: boolean; texto: string } | null>(null);
 

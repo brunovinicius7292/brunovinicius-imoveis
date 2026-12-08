@@ -7,8 +7,14 @@
 import { revalidatePath } from "next/cache";
 import { exigirCorretor } from "@/lib/corretor/sessao";
 import * as repositorio from "@/lib/corretor/repositorio";
-import { validarCliente, validarImovel, Linha } from "@/lib/corretor/validacao";
-import { enviarFotos } from "@/app/(admin)/admin/imoveis/actions";
+import { validarCliente, validarImovel, CAMPOS_IMOVEL, Linha } from "@/lib/corretor/validacao";
+import { encontrarImoveisDuplicados } from "@/lib/corretor/duplicados";
+import {
+  atualizarImovel,
+  duplicarImovel,
+  enviarFotos,
+  ImovelFormDados,
+} from "@/app/(admin)/admin/imoveis/actions";
 import { compartilharSelecao } from "@/app/minha-selecao/actions";
 import { obterUrlSite } from "@/lib/utils/site";
 
@@ -74,6 +80,103 @@ export async function salvarImovel(dados: Linha, confirmar: boolean): Promise<Re
     console.error("Erro ao salvar imóvel (corretor):", (erro as Error).message);
     return { ok: false, erro: "Não foi possível salvar o imóvel." };
   }
+}
+
+function revalidarImovel(id: string) {
+  revalidatePath("/corretor/imoveis");
+  revalidatePath(`/corretor/imoveis/${id}`);
+}
+
+// Edição completa: valida aqui e grava pela mesma função do painel admin.
+export async function editarImovel(
+  id: string,
+  dados: Linha,
+  confirmar: boolean
+): Promise<ResultadoSalvar> {
+  const banco = await exigirCorretor();
+  if (!repositorio.ehUuid(id)) return { ok: false, erro: "Imóvel inválido." };
+
+  const validacao = validarImovel(dados);
+  if (!validacao.ok) return { ok: false, erro: mensagem(validacao.erros) };
+  const linha = validacao.linha;
+  // A gravação do admin escreve todos os campos: formulário incompleto
+  // apagaria o que não veio.
+  const faltando = CAMPOS_IMOVEL.filter((campo) => !(campo in linha));
+  if (faltando.length) return { ok: false, erro: `Formulário incompleto: ${faltando.join(", ")}.` };
+
+  try {
+    const atual = await repositorio.buscarImovel(banco, id);
+    if (!atual) return { ok: false, erro: "Imóvel não encontrado." };
+
+    // Só avisa quando título ou preço mudam; senão não nasce duplicado novo.
+    const mudou = linha.titulo !== atual.titulo || linha.preco !== atual.preco;
+    if (mudou && confirmar !== true) {
+      const existentes = encontrarImoveisDuplicados(
+        await repositorio.lerImoveis(banco),
+        { titulo: String(linha.titulo), preco: Number(linha.preco) },
+        id
+      );
+      if (existentes.length) {
+        return {
+          ok: false,
+          duplicados: existentes.map((i) => ({
+            id: i.id,
+            titulo: i.titulo,
+            detalhe: `${i.bairro}, ${i.cidade}`,
+            criadoEm: i.criadoEm,
+          })),
+        };
+      }
+    }
+
+    const resultado = await atualizarImovel(id, paraFormularioAdmin(linha));
+    if (!resultado.sucesso) throw new Error(resultado.erro);
+  } catch (erro) {
+    console.error("Erro ao editar imóvel (corretor):", (erro as Error).message);
+    return { ok: false, erro: "Não foi possível salvar o imóvel." };
+  }
+  revalidarImovel(id);
+  return { ok: true, id };
+}
+
+function paraFormularioAdmin(linha: Linha): ImovelFormDados {
+  const finalidade = linha.finalidade as ImovelFormDados["finalidade"];
+  return {
+    codigo: (linha.codigo as string | null) ?? "",
+    titulo: linha.titulo as string,
+    descricao: (linha.descricao as string | null) ?? "",
+    finalidade,
+    tipo: linha.tipo as string,
+    cidade: linha.cidade as string,
+    bairro: linha.bairro as string,
+    preco: linha.preco as number,
+    // Mesma regra do formulário do admin.
+    precoAluguel: finalidade === "venda_aluguel" ? (linha.preco_aluguel as number) : null,
+    quartos: linha.quartos as number,
+    banheiros: linha.banheiros as number,
+    vagas: linha.vagas as number,
+    areaM2: linha.area_m2 as number,
+    aceitaFinanciamento: linha.aceita_financiamento as boolean,
+    destaque: linha.destaque as boolean,
+    publicado: linha.publicado as boolean,
+    videoYoutubeUrl: (linha.video_youtube_url as string | null) ?? "",
+  };
+}
+
+// "Duplicar" do painel admin: cópia em rascunho, com fotos próprias.
+export async function duplicar(
+  id: string
+): Promise<{ ok: true; id: string; aviso?: string } | { ok: false; erro: string }> {
+  await exigirCorretor();
+  if (!repositorio.ehUuid(id)) return { ok: false, erro: "Imóvel inválido." };
+
+  const resultado = await duplicarImovel(id);
+  if (!resultado.sucesso || !resultado.id) {
+    console.error("Erro ao duplicar imóvel (corretor):", resultado.erro);
+    return { ok: false, erro: "Não foi possível duplicar o imóvel." };
+  }
+  revalidatePath("/corretor/imoveis");
+  return { ok: true, id: resultado.id, aviso: resultado.aviso };
 }
 
 // Mesmo upload do painel admin (bucket, caminho, ordem e capa).

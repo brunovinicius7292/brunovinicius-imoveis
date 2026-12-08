@@ -4,6 +4,7 @@
 // cliente ficam apenas na memória enquanto a tela existe e nunca vão para o
 // servidor que cria o link.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useSelecao } from "@/components/public/SelecaoProvider";
 import PainelEnvio, { ClienteDestino, LinkDaSelecao } from "@/components/corretor/PainelEnvio";
 import { botao, botaoClaro } from "@/components/corretor/estilos";
@@ -35,6 +36,8 @@ export default function BarraSelecao() {
   const { selecionados, limparSelecao } = useSelecao();
   const { cliente: clienteDaTela } = useContext(ClienteDaTela);
   const [aberto, setAberto] = useState(false);
+  // Telas de edição têm botões próprios no rodapé.
+  const editando = /\/(editar|fotos)$/.test(usePathname() ?? "");
   // Um link por seleção: o pedido fica guardado enquanto os ids forem os mesmos.
   const guardado = useRef<{
     chave: string;
@@ -67,7 +70,7 @@ export default function BarraSelecao() {
   }, [selecionados]);
 
   const total = selecionados.length;
-  if (total === 0) return null;
+  if (total === 0 || editando) return null;
 
   function fechar() {
     // Algum imóvel ficou de fora: da próxima vez confere a publicação de novo.
