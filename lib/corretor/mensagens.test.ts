@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { linkEnvio, mensagemImovel, mensagemSelecao, whatsappValido } from "@/lib/corretor/mensagens";
+import {
+  linkEnvio,
+  linkWhatsappSemDestinatario,
+  mensagemCompartilhamento,
+  mensagemImovel,
+  mensagemSelecao,
+  whatsappValido,
+} from "@/lib/corretor/mensagens";
 import { obterUrlImovel } from "@/lib/utils/site";
 
 const LINK = "https://www.brunoviniciusimoveis.com.br/imovel/casa";
@@ -48,5 +55,18 @@ describe("mensagens do WhatsApp", () => {
     delete process.env.NEXT_PUBLIC_SITE_URL;
     expect(obterUrlImovel("casa")).toBe(LINK);
     if (original !== undefined) process.env.NEXT_PUBLIC_SITE_URL = original;
+  });
+});
+
+describe("compartilhamento sem cadastro", () => {
+  it("monta a mensagem no plural e no singular, sem saudação", () => {
+    expect(mensagemCompartilhamento(3, LINK)).toBe(`Separei 3 imóveis para você ver: ${LINK}`);
+    expect(mensagemCompartilhamento(1, LINK)).toBe(`Separei 1 imóvel para você ver: ${LINK}`);
+  });
+
+  it("wa.me sem destinatário leva o texto codificado", () => {
+    const href = linkWhatsappSemDestinatario("Casa & quintal: " + LINK);
+    expect(href.split("?")[0]).toBe("https://wa.me/");
+    expect(new URL(href).searchParams.get("text")).toBe("Casa & quintal: " + LINK);
   });
 });

@@ -1,20 +1,15 @@
 "use client";
 
-// Barra fixa da seleção e o envio para um cliente. A seleção guarda só ids de
-// imóveis; os dados de cliente ficam apenas na memória enquanto a tela existe.
-import { createContext, useContext, useEffect, useState } from "react";
+// Barra fixa da seleção. A seleção guarda só ids de imóveis; os dados de
+// cliente ficam apenas na memória enquanto a tela existe e nunca vão para o
+// servidor que cria o link.
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useSelecao } from "@/components/public/SelecaoProvider";
-import { botao, botaoClaro, campo } from "@/components/corretor/estilos";
-import { criarLinkSelecao, listarClientesParaEnvio } from "@/app/corretor/actions";
-import { clienteCorrespondeBusca } from "@/lib/corretor/busca";
-import { linkEnvio, mensagemSelecao, whatsappValido } from "@/lib/corretor/mensagens";
-import { formatarWhatsapp } from "@/lib/utils/whatsapp";
+import PainelEnvio, { ClienteDestino, LinkDaSelecao } from "@/components/corretor/PainelEnvio";
+import { botao, botaoClaro } from "@/components/corretor/estilos";
+import { criarLinkSelecao } from "@/app/corretor/actions";
 
-export interface ClienteDestino {
-  id: string;
-  nome: string;
-  whatsapp: string;
-}
+export type { ClienteDestino };
 
 // A ficha do cliente informa quem é, para o envio já sair preenchido.
 const ClienteDaTela = createContext<{
@@ -36,63 +31,51 @@ export function UsarClienteNoEnvio({ id, nome, whatsapp }: ClienteDestino) {
   return null;
 }
 
-type Etapa =
-  | { nome: "fechado" }
-  | { nome: "escolher"; clientes: ClienteDestino[] | null }
-  | { nome: "gerando"; cliente: ClienteDestino }
-  | { nome: "pronto"; cliente: ClienteDestino; href: string; foraDaLista: number; aberto: boolean }
-  | { nome: "erro"; mensagem: string };
-
 export default function BarraSelecao() {
   const { selecionados, limparSelecao } = useSelecao();
   const { cliente: clienteDaTela } = useContext(ClienteDaTela);
-  const [etapa, setEtapa] = useState<Etapa>({ nome: "fechado" });
-  const [q, setQ] = useState("");
+  const [aberto, setAberto] = useState(false);
+  // Um link por seleção: o pedido fica guardado enquanto os ids forem os mesmos.
+  const guardado = useRef<{
+    chave: string;
+    pedido: Promise<LinkDaSelecao>;
+    incompleto?: boolean;
+  } | null>(null);
+
+  const pedirLink = useCallback(() => {
+    const chave = [...selecionados].sort().join();
+    if (guardado.current?.chave === chave) return guardado.current.pedido;
+
+    const pedido: Promise<LinkDaSelecao> = criarLinkSelecao(selecionados)
+      .then((resultado): LinkDaSelecao =>
+        resultado.ok
+          ? { ...resultado, foraDaLista: selecionados.length - resultado.quantidade }
+          : resultado
+      )
+      .catch((): LinkDaSelecao => ({ ok: false, erro: "Sem conexão. Tente de novo." }))
+      .then((resultado) => {
+        const atual = guardado.current;
+        if (atual?.pedido === pedido) {
+          // Falha não fica guardada, para a próxima tentativa pedir de novo.
+          if (!resultado.ok) guardado.current = null;
+          else atual.incompleto = resultado.foraDaLista > 0;
+        }
+        return resultado;
+      });
+    guardado.current = { chave, pedido };
+    return pedido;
+  }, [selecionados]);
 
   const total = selecionados.length;
   if (total === 0) return null;
 
-  const fechar = () => {
-    setEtapa({ nome: "fechado" });
-    setQ("");
-  };
-
-  async function gerar(cliente: ClienteDestino) {
-    setEtapa({ nome: "gerando", cliente });
-    try {
-      const resultado = await criarLinkSelecao(selecionados);
-      if (!resultado.ok) {
-        setEtapa({ nome: "erro", mensagem: resultado.erro });
-        return;
-      }
-      const mensagem = mensagemSelecao(cliente.nome, resultado.quantidade, resultado.url);
-      setEtapa({
-        nome: "pronto",
-        cliente,
-        href: linkEnvio(cliente.whatsapp, mensagem)!,
-        foraDaLista: total - resultado.quantidade,
-        aberto: false,
-      });
-    } catch {
-      setEtapa({ nome: "erro", mensagem: "Sem conexão. Tente de novo." });
-    }
-  }
-
-  async function enviar() {
-    if (clienteDaTela && whatsappValido(clienteDaTela.whatsapp)) {
-      gerar(clienteDaTela);
-      return;
-    }
-    setEtapa({ nome: "escolher", clientes: null });
-    try {
-      setEtapa({ nome: "escolher", clientes: await listarClientesParaEnvio() });
-    } catch {
-      setEtapa({ nome: "erro", mensagem: "Não foi possível carregar os clientes." });
-    }
+  function fechar() {
+    // Algum imóvel ficou de fora: da próxima vez confere a publicação de novo.
+    if (guardado.current?.incompleto) guardado.current = null;
+    setAberto(false);
   }
 
   function limpar() {
-    if (!window.confirm("Limpar a seleção?")) return;
     limparSelecao();
     fechar();
   }
@@ -108,72 +91,23 @@ export default function BarraSelecao() {
             {total} {total === 1 ? "selecionado" : "selecionados"}
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={limpar} className={botaoClaro}>
+            <button type="button" onClick={() => window.confirm("Limpar a seleção?") && limpar()} className={botaoClaro}>
               Limpar seleção
             </button>
-            <button type="button" onClick={enviar} className={botao}>
+            <button type="button" onClick={() => setAberto(true)} className={botao}>
               Enviar seleção
             </button>
           </div>
         </div>
       </div>
 
-      {etapa.nome !== "fechado" && (
-        <div role="dialog" aria-modal="true" aria-label="Enviar seleção" className="fixed inset-0 z-30 flex flex-col overflow-y-auto bg-neutral-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
-          <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
-            {etapa.nome === "escolher" && (
-              <>
-                <h2 className="font-display text-xl font-semibold">Enviar para qual cliente?</h2>
-                <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome ou WhatsApp" aria-label="Buscar cliente por nome ou WhatsApp" className={campo} />
-                {etapa.clientes === null && <p className="text-navy-400">Carregando...</p>}
-                {etapa.clientes
-                  ?.filter((c) => clienteCorrespondeBusca(c, q))
-                  .slice(0, 30)
-                  .map((c) => (
-                    <button key={c.id} type="button" disabled={!whatsappValido(c.whatsapp)} onClick={() => gerar(c)} className="rounded-2xl border border-navy-100 bg-white p-4 text-left disabled:opacity-50">
-                      <span className="block font-semibold">{c.nome}</span>
-                      <span className="block text-sm text-navy-600">
-                        {whatsappValido(c.whatsapp) ? formatarWhatsapp(c.whatsapp) : "WhatsApp inválido ou ausente"}
-                      </span>
-                    </button>
-                  ))}
-              </>
-            )}
-
-            {etapa.nome === "gerando" && <p role="status">Gerando o link para {etapa.cliente.nome}...</p>}
-            {etapa.nome === "erro" && <p role="alert" className="text-red-600">{etapa.mensagem}</p>}
-
-            {etapa.nome === "pronto" && (
-              <>
-                <h2 className="font-display text-xl font-semibold">Link pronto para {etapa.cliente.nome}</h2>
-                {etapa.foraDaLista > 0 && (
-                  <p className="text-sm text-amber-700">
-                    {etapa.foraDaLista} imóvel(is) não publicado(s) ficaram de fora.
-                  </p>
-                )}
-                {/* Link tocado pelo usuário: o Safari bloqueia abrir sozinho. */}
-                <a href={etapa.href} target="_blank" rel="noopener noreferrer" onClick={() => setEtapa({ ...etapa, aberto: true })} className={botao}>
-                  Abrir WhatsApp
-                </a>
-                {etapa.aberto && (
-                  <div className="flex flex-col gap-2 rounded-2xl border border-navy-100 bg-white p-4">
-                    <p className="font-semibold">Depois de enviar: limpar a seleção?</p>
-                    <button type="button" onClick={() => { limparSelecao(); fechar(); }} className={botaoClaro}>
-                      Sim, limpar
-                    </button>
-                    <button type="button" onClick={fechar} className={botaoClaro}>
-                      Não, manter
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-
-            <button type="button" onClick={fechar} className={botaoClaro}>
-              Voltar
-            </button>
-          </div>
-        </div>
+      {aberto && (
+        <PainelEnvio
+          pedirLink={pedirLink}
+          clienteDaTela={clienteDaTela}
+          aoLimpar={limpar}
+          aoFechar={fechar}
+        />
       )}
     </>
   );

@@ -18,9 +18,21 @@ export function mensagemImovel(nome: string | null | undefined, titulo: string, 
   return `${saudacao(nome)} dá uma olhadinha nesse imóvel, vê se é o perfil que você procura: ${titulo.trim()} ${link}`;
 }
 
+const contarImoveis = (quantidade: number) =>
+  quantidade === 1 ? "1 imóvel" : `${quantidade} imóveis`;
+
 export function mensagemSelecao(nome: string | null | undefined, quantidade: number, link: string) {
-  const imoveis = quantidade === 1 ? "1 imóvel" : `${quantidade} imóveis`;
-  return `${saudacao(nome)} separei ${imoveis} para você ver: ${link}`;
+  return `${saudacao(nome)} separei ${contarImoveis(quantidade)} para você ver: ${link}`;
+}
+
+// Para enviar a qualquer pessoa, sem cadastro: não leva nome nem saudação.
+export function mensagemCompartilhamento(quantidade: number, link: string) {
+  return `Separei ${contarImoveis(quantidade)} para você ver: ${link}`;
+}
+
+// Abre o WhatsApp para o corretor escolher o contato.
+export function linkWhatsappSemDestinatario(mensagem: string) {
+  return `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
 }
 
 // null quando não há número utilizável (o botão fica desativado).

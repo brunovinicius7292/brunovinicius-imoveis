@@ -60,7 +60,7 @@ export default async function FichaImovel({ params }: { params: { id: string } }
       </div>
 
       <InterruptorPublicado id={imovel.id} publicado={imovel.publicado === true} />
-      <BotaoCopiar texto={linkPublico} rotulo="Copiar link público" />
+      <BotaoCopiar texto={linkPublico} rotulo="Copiar link do imóvel" />
       <BotaoSelecionar id={imovel.id} publicado={publicado} />
       {!publicado && (
         <p className="text-sm text-amber-700">O link só abre para visitantes depois de publicar.</p>
@@ -83,6 +83,10 @@ export default async function FichaImovel({ params }: { params: { id: string } }
               ? "Nenhum cliente com perfil para este imóvel."
               : "Imóvel não publicado: publique para ver sugestões e enviar aos clientes."}
           </p>
+        )}
+        {/* Repetido aqui para estar à mão junto dos botões "Enviar imóvel". */}
+        {publicado && sugestoes.length > 0 && (
+          <BotaoCopiar texto={linkPublico} rotulo="Copiar link do imóvel" />
         )}
         {sugestoes.map(({ item, classificacao, motivo }) => (
           <div key={item.id} className="flex flex-col gap-2">
