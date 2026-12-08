@@ -1,0 +1,79 @@
+import { notFound } from "next/navigation";
+import BotaoCopiar from "@/components/corretor/BotaoCopiar";
+import { CartaoImovel } from "@/components/corretor/Cartoes";
+import { resumirImovel } from "@/components/corretor/resumos";
+import { botao, cartao } from "@/components/corretor/estilos";
+import { exigirCorretor } from "@/lib/corretor/sessao";
+import { buscarCliente, ehUuid, imoveisCompativeis } from "@/lib/corretor/repositorio";
+import { ROTULOS_CLASSIFICACAO } from "@/lib/matching/compatibilidade";
+import {
+  formatarMinimo,
+  ROTULOS_FINALIDADE_CLIENTE,
+  ROTULOS_MOMENTO,
+  ROTULOS_TEMPERATURA,
+} from "@/lib/utils/cliente";
+import { formatarDataHora } from "@/lib/utils/data";
+import { formatarMoeda } from "@/lib/utils/preco";
+import { formatarWhatsapp, linkWhatsapp, normalizarWhatsapp } from "@/lib/utils/whatsapp";
+
+export default async function FichaCliente({ params }: { params: { id: string } }) {
+  const banco = await exigirCorretor();
+  const cliente = ehUuid(params.id) ? await buscarCliente(banco, params.id) : null;
+  if (!cliente) notFound();
+
+  const sugestoes = await imoveisCompativeis(banco, cliente);
+  const criterios = [
+    ["Finalidade", ROTULOS_FINALIDADE_CLIENTE[cliente.finalidade]],
+    ["Quartos (mín.)", formatarMinimo(cliente.quartosMin)],
+    ["Vagas (mín.)", formatarMinimo(cliente.vagasMin)],
+    ["Valor máximo", cliente.valorMax != null ? formatarMoeda(cliente.valorMax) : "—"],
+    ["Interesse", cliente.interesseTipos.join(", ") || "Qualquer tipo"],
+    ["Temperatura", ROTULOS_TEMPERATURA[cliente.temperatura]],
+    ["Momento", ROTULOS_MOMENTO[cliente.momento]],
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="font-display text-2xl font-semibold">{cliente.nome}</h1>
+        <p className="text-base text-navy-600">{formatarWhatsapp(cliente.whatsapp)}</p>
+        <p className="text-xs text-navy-400">Cadastrado em {formatarDataHora(cliente.criadoEm)}</p>
+      </div>
+
+      <a href={linkWhatsapp(cliente.whatsapp)} target="_blank" rel="noopener noreferrer" className={botao}>
+        Abrir conversa
+      </a>
+      <BotaoCopiar texto={normalizarWhatsapp(cliente.whatsapp)} rotulo="Copiar WhatsApp" />
+
+      <dl className={`${cartao} grid grid-cols-2 gap-3`}>
+        {criterios.map(([rotulo, valor]) => (
+          <div key={rotulo}>
+            <dt className="text-xs uppercase text-navy-400">{rotulo}</dt>
+            <dd className="text-base">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {cliente.observacoes && (
+        <div className={cartao}>
+          <h2 className="text-xs uppercase text-navy-400">Observações</h2>
+          <p className="whitespace-pre-wrap text-base">{cliente.observacoes}</p>
+        </div>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-lg font-semibold">Imóveis compatíveis ({sugestoes.length})</h2>
+        {sugestoes.length === 0 && (
+          <p className="text-sm text-navy-400">Nenhum imóvel publicado atende a este perfil.</p>
+        )}
+        {sugestoes.map(({ item, classificacao, motivo }) => (
+          <CartaoImovel
+            key={item.id}
+            imovel={resumirImovel(item)}
+            extra={`${ROTULOS_CLASSIFICACAO[classificacao]}: ${motivo}`}
+          />
+        ))}
+      </section>
+    </div>
+  );
+}
