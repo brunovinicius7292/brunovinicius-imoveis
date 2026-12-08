@@ -361,16 +361,45 @@ export async function enviarFotos(formData: FormData): Promise<ResultadoFotos> {
   return { sucesso: true, fotos: fotosSalvas };
 }
 
-// Remove uma foto do Storage e o registro correspondente em `imovel_fotos`.
+// Única porta de remoção de arquivos do Storage: nunca remove um arquivo que
+// outro registro de `imovel_fotos` ainda usa. `vaiSair` marca os registros que
+// estão sendo apagados agora. Se não der para conferir o uso, não remove nada.
+async function removerArquivosSemUso(
+  supabase: ReturnType<typeof createSupabaseServerClient>,
+  caminhos: string[],
+  vaiSair: (registro: { id: string; imovel_id: string }) => boolean
+): Promise<{ message: string } | null> {
+  if (caminhos.length === 0) return null;
+
+  const { data, error } = await supabase
+    .from("imovel_fotos")
+    .select("id, url, imovel_id")
+    .in("url", caminhos);
+
+  if (error) return error;
+
+  const emUso = new Set(
+    (data ?? []).filter((registro) => !vaiSair(registro)).map((registro) => registro.url)
+  );
+  const livres = Array.from(new Set(caminhos)).filter((caminho) => !emUso.has(caminho));
+  if (livres.length === 0) return null;
+
+  const { error: erroStorage } = await supabase.storage.from("imoveis").remove(livres);
+  return erroStorage;
+}
+
+// Remove o registro em `imovel_fotos` e o arquivo, se ninguém mais o usa.
 export async function excluirFoto(
   fotoId: string,
   caminho: string
 ): Promise<ResultadoAcaoImovel> {
   const supabase = createSupabaseServerClient();
 
-  const { error: erroStorage } = await supabase.storage
-    .from("imoveis")
-    .remove([caminho]);
+  const erroStorage = await removerArquivosSemUso(
+    supabase,
+    [caminho],
+    (registro) => registro.id === fotoId
+  );
 
   if (erroStorage) {
     return { sucesso: false, erro: erroStorage.message };
@@ -407,14 +436,14 @@ export async function excluirTodasFotos(
 
   const caminhos = (fotos ?? []).map((foto: { url: string }) => foto.url);
 
-  if (caminhos.length > 0) {
-    const { error: erroStorage } = await supabase.storage
-      .from("imoveis")
-      .remove(caminhos);
+  const erroStorage = await removerArquivosSemUso(
+    supabase,
+    caminhos,
+    (registro) => registro.imovel_id === imovelId
+  );
 
-    if (erroStorage) {
-      return { sucesso: false, erro: erroStorage.message };
-    }
+  if (erroStorage) {
+    return { sucesso: false, erro: erroStorage.message };
   }
 
   const { error: erroTabela } = await supabase
@@ -478,7 +507,8 @@ export async function substituirFoto(
     return { sucesso: false, erro: erroAtualizacao.message };
   }
 
-  await supabase.storage.from("imoveis").remove([caminhoAntigo]);
+  // O registro já aponta para o arquivo novo: qualquer um que sobre é de outro.
+  await removerArquivosSemUso(supabase, [caminhoAntigo], () => false);
 
   revalidatePath(`/admin/imoveis/${imovelId}/editar`);
   return { sucesso: true, fotos: [fotoAtualizada] };
