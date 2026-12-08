@@ -13,7 +13,11 @@ import {
   atualizarImovel,
   duplicarImovel,
   enviarFotos,
+  excluirFoto,
+  excluirTodasFotos,
   ImovelFormDados,
+  reordenarFotos,
+  substituirFoto,
 } from "@/app/(admin)/admin/imoveis/actions";
 import { compartilharSelecao } from "@/app/minha-selecao/actions";
 import { obterUrlSite } from "@/lib/utils/site";
@@ -85,6 +89,7 @@ export async function salvarImovel(dados: Linha, confirmar: boolean): Promise<Re
 function revalidarImovel(id: string) {
   revalidatePath("/corretor/imoveis");
   revalidatePath(`/corretor/imoveis/${id}`);
+  revalidatePath(`/corretor/imoveis/${id}/fotos`);
 }
 
 // Edição completa: valida aqui e grava pela mesma função do painel admin.
@@ -186,8 +191,89 @@ export async function enviarFoto(formData: FormData) {
   if (!repositorio.ehUuid(imovelId)) return { sucesso: false, erro: "Imóvel inválido." };
 
   const resultado = await enviarFotos(formData);
-  revalidatePath(`/corretor/imoveis/${imovelId}`);
+  revalidarImovel(imovelId);
   return { sucesso: resultado.sucesso, erro: resultado.erro };
+}
+
+export type ResultadoFoto = { ok: true } | { ok: false; erro: string };
+
+const LEGENDA_MAXIMA = 200;
+
+// Barreira de acesso + fotos atuais do imóvel. O caminho do arquivo sempre vem
+// do banco, nunca do navegador.
+async function abrirFotos(imovelId: string) {
+  const banco = await exigirCorretor();
+  if (!repositorio.ehUuid(imovelId)) return { banco, fotos: [] };
+  const { fotos, temLegenda } = await repositorio.lerFotos(banco, imovelId);
+  return { banco, fotos, temLegenda };
+}
+
+function concluirFoto(imovelId: string, resultado: { sucesso: boolean; erro?: string }, falha: string): ResultadoFoto {
+  revalidarImovel(imovelId);
+  if (resultado.sucesso) return { ok: true };
+  console.error(`${falha} (corretor):`, resultado.erro);
+  return { ok: false, erro: falha };
+}
+
+const FOTO_SUMIU: ResultadoFoto = { ok: false, erro: "Foto não encontrada. Atualize a tela." };
+
+export async function apagarFoto(imovelId: string, fotoId: string): Promise<ResultadoFoto> {
+  const { fotos } = await abrirFotos(imovelId);
+  const foto = fotos.find((f) => f.id === fotoId);
+  if (!foto) return FOTO_SUMIU;
+  return concluirFoto(imovelId, await excluirFoto(foto.id, foto.caminho), "Não foi possível apagar a foto.");
+}
+
+export async function apagarTodasFotos(imovelId: string): Promise<ResultadoFoto> {
+  const { fotos } = await abrirFotos(imovelId);
+  if (!fotos.length) return { ok: false, erro: "Este imóvel não tem fotos." };
+  return concluirFoto(imovelId, await excluirTodasFotos(imovelId), "Não foi possível apagar as fotos.");
+}
+
+export async function trocarArquivoFoto(formData: FormData): Promise<ResultadoFoto> {
+  const imovelId = String(formData.get("imovelId") ?? "");
+  const { fotos } = await abrirFotos(imovelId);
+  const foto = fotos.find((f) => f.id === String(formData.get("fotoId") ?? ""));
+  if (!foto) return FOTO_SUMIU;
+  return concluirFoto(
+    imovelId,
+    await substituirFoto(foto.id, imovelId, foto.caminho, formData),
+    "Não foi possível substituir a foto."
+  );
+}
+
+// Recebe todos os ids na ordem final; a primeira posição é a capa.
+export async function ordenarFotos(imovelId: string, ids: string[]): Promise<ResultadoFoto> {
+  const { fotos } = await abrirFotos(imovelId);
+  const atuais = new Set(fotos.map((f) => f.id));
+  const completa =
+    Array.isArray(ids) &&
+    ids.length === atuais.size &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => atuais.has(id));
+  if (!completa) return { ok: false, erro: "As fotos mudaram. Atualize a tela." };
+  return concluirFoto(imovelId, await reordenarFotos(imovelId, ids), "Não foi possível salvar a ordem.");
+}
+
+// O painel admin não tem legenda; esta é a única gravação dela.
+export async function salvarLegenda(
+  imovelId: string,
+  fotoId: string,
+  legenda: string
+): Promise<ResultadoFoto> {
+  const { banco, fotos, temLegenda } = await abrirFotos(imovelId);
+  if (!fotos.some((f) => f.id === fotoId)) return FOTO_SUMIU;
+  if (!temLegenda) return { ok: false, erro: "O banco ainda não tem o campo de legenda." };
+  if (typeof legenda !== "string" || legenda.trim().length > LEGENDA_MAXIMA) {
+    return { ok: false, erro: `A legenda aceita no máximo ${LEGENDA_MAXIMA} caracteres.` };
+  }
+
+  const { error } = await banco
+    .from("imovel_fotos")
+    .update({ legenda: legenda.trim() || null })
+    .eq("id", fotoId)
+    .eq("imovel_id", imovelId);
+  return concluirFoto(imovelId, { sucesso: !error, erro: error?.message }, "Não foi possível salvar a legenda.");
 }
 
 // Grava ou remove (texto vazio) o vídeo do imóvel.

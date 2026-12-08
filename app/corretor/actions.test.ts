@@ -17,7 +17,15 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { duplicar, editarImovel } from "@/app/corretor/actions";
+import {
+  apagarFoto,
+  apagarTodasFotos,
+  duplicar,
+  editarImovel,
+  ordenarFotos,
+  salvarLegenda,
+  trocarArquivoFoto,
+} from "@/app/corretor/actions";
 import { validarImovel } from "@/lib/corretor/validacao";
 import { encontrarClientesDuplicados, encontrarImoveisDuplicados } from "@/lib/corretor/duplicados";
 
@@ -74,7 +82,22 @@ beforeEach(() => {
   estado.usuario = "corretor";
   fake = criarSupabaseFake();
   fake.db.imoveis.push(imovel(A, "Casa no Centro", 250000), imovel(B, "Apartamento", 300000));
+  fake.db.imovel_fotos.push(
+    { id: "f1", imovel_id: A, url: `${A}/1.jpg`, ordem: 0, legenda: null },
+    { id: "f2", imovel_id: A, url: `${A}/2.jpg`, ordem: 1, legenda: "Sala" },
+    { id: "f3", imovel_id: B, url: `${B}/3.jpg`, ordem: 0, legenda: null }
+  );
 });
+
+const fotos = () => fake.db.imovel_fotos;
+const foto = (id: string) => fotos().find((f) => f.id === id);
+function arquivo(fotoId: string) {
+  const dados = new FormData();
+  dados.set("imovelId", A);
+  dados.set("fotoId", fotoId);
+  dados.set("foto", new File(["x"], "nova.jpg", { type: "image/jpeg" }));
+  return dados;
+}
 
 const linha = (id: string) => fake.db.imoveis.find((i) => i.id === id)!;
 
@@ -82,6 +105,11 @@ describe("acesso", () => {
   const chamadas: [string, () => Promise<unknown>][] = [
     ["editarImovel", () => editarImovel(A, formulario(), true)],
     ["duplicar", () => duplicar(A)],
+    ["apagarFoto", () => apagarFoto(A, "f1")],
+    ["apagarTodasFotos", () => apagarTodasFotos(A)],
+    ["trocarArquivoFoto", () => trocarArquivoFoto(arquivo("f1"))],
+    ["ordenarFotos", () => ordenarFotos(A, ["f2", "f1"])],
+    ["salvarLegenda", () => salvarLegenda(A, "f1", "Fachada")],
   ];
 
   it.each(chamadas)("%s: fora de CORRETOR_USER_IDS não grava nada", async (_nome, chamar) => {
@@ -92,6 +120,70 @@ describe("acesso", () => {
     }
     expect(JSON.stringify(fake.db)).toBe(antes);
     expect(fake.storage.remove).not.toHaveBeenCalled();
+    expect(fake.storage.upload).not.toHaveBeenCalled();
+  });
+});
+
+describe("fotos", () => {
+  it("apagar remove o arquivo do storage e o registro", async () => {
+    expect(await apagarFoto(A, "f1")).toEqual({ ok: true });
+    expect(fake.storage.remove).toHaveBeenCalledWith([`${A}/1.jpg`]);
+    expect(fotos().map((f) => f.id)).toEqual(["f2", "f3"]);
+  });
+
+  it("não apaga foto de outro imóvel", async () => {
+    expect(await apagarFoto(A, "f3")).toMatchObject({ ok: false });
+    expect(fake.storage.remove).not.toHaveBeenCalled();
+    expect(fotos()).toHaveLength(3);
+  });
+
+  it("se o storage falhar, o registro fica", async () => {
+    fake.storage.remove.mockResolvedValueOnce({ data: null, error: { message: "sem rede" } });
+    expect(await apagarFoto(A, "f1")).toMatchObject({ ok: false });
+    expect(fotos()).toHaveLength(3);
+  });
+
+  it("apagar todas só afeta o imóvel", async () => {
+    expect(await apagarTodasFotos(A)).toEqual({ ok: true });
+    expect(fake.storage.remove).toHaveBeenCalledWith([`${A}/1.jpg`, `${A}/2.jpg`]);
+    expect(fotos().map((f) => f.id)).toEqual(["f3"]);
+  });
+
+  it("a primeira posição vira a capa", async () => {
+    expect(await ordenarFotos(A, ["f2", "f1"])).toEqual({ ok: true });
+    expect([foto("f2")!.ordem, foto("f1")!.ordem]).toEqual([0, 1]);
+  });
+
+  it.each([[["f2"]], [["f1", "f1"]], [["f1", "f3"]]])("recusa ordem inconsistente %j", async (ids) => {
+    expect(await ordenarFotos(A, ids)).toMatchObject({ ok: false });
+    expect([foto("f1")!.ordem, foto("f2")!.ordem]).toEqual([0, 1]);
+  });
+
+  it("substituir mantém posição e legenda", async () => {
+    expect(await trocarArquivoFoto(arquivo("f2"))).toEqual({ ok: true });
+    expect(foto("f2")).toMatchObject({ ordem: 1, legenda: "Sala" });
+    expect(foto("f2")!.url).not.toBe(`${A}/2.jpg`);
+    expect(fake.storage.remove).toHaveBeenCalledWith([`${A}/2.jpg`]);
+  });
+
+  it("grava, apara e remove a legenda", async () => {
+    expect(await salvarLegenda(A, "f1", "  Fachada ")).toEqual({ ok: true });
+    expect(foto("f1")!.legenda).toBe("Fachada");
+    await salvarLegenda(A, "f1", " ");
+    expect(foto("f1")!.legenda).toBeNull();
+    expect(await salvarLegenda(A, "f1", "x".repeat(201))).toMatchObject({ ok: false });
+  });
+
+  it("sem a coluna no banco, não tenta gravar legenda", async () => {
+    fotos().forEach((f) => delete f.legenda);
+    expect(await salvarLegenda(A, "f1", "Fachada")).toMatchObject({ ok: false });
+    expect("legenda" in foto("f1")!).toBe(false);
+  });
+
+  it("duplicar leva as legendas para a cópia", async () => {
+    const resultado = (await duplicar(A)) as { id: string };
+    const copiadas = fotos().filter((f) => f.imovel_id === resultado.id);
+    expect(copiadas.map((f) => f.legenda ?? null)).toEqual([null, "Sala"]);
   });
 });
 

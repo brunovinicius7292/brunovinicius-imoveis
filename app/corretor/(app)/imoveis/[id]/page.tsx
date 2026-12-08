@@ -11,7 +11,7 @@ import InterruptorPublicado from "@/components/corretor/InterruptorPublicado";
 import VideoImovel from "@/components/corretor/VideoImovel";
 import { CartaoCliente } from "@/components/corretor/Cartoes";
 import { resumirCliente } from "@/components/corretor/resumos";
-import { botao, cartao } from "@/components/corretor/estilos";
+import { botao, botaoClaro, cartao } from "@/components/corretor/estilos";
 import { exigirCorretor } from "@/lib/corretor/sessao";
 import { buscarImovel, clientesCompativeis, ehUuid } from "@/lib/corretor/repositorio";
 import { getFotosDoImovel } from "@/lib/supabase/imoveis";
@@ -72,6 +72,9 @@ export default async function FichaImovel({ params }: { params: { id: string } }
       )}
 
       <AdicionarFotos imovelId={imovel.id} />
+      <LinkEditar href={`/corretor/imoveis/${imovel.id}/fotos`} className={botaoClaro}>
+        Organizar ou apagar fotos
+      </LinkEditar>
       <VideoImovel id={imovel.id} titulo={imovel.titulo} link={imovel.videoYoutubeUrl ?? ""} />
 
       {imovel.descricao && (

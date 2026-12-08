@@ -6,6 +6,7 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mapRowParaCliente, lerClientes } from "@/lib/supabase/clientes-admin";
 import { lerImovelPorId, lerImoveis } from "@/lib/supabase/imoveis-admin";
+import { obterUrlPublicaFoto } from "@/lib/supabase/storage";
 import { sugerirClientes, sugerirImoveis } from "@/lib/matching/compatibilidade";
 import { encontrarClientesDuplicados, encontrarImoveisDuplicados } from "@/lib/corretor/duplicados";
 import type { Linha } from "@/lib/corretor/validacao";
@@ -25,6 +26,37 @@ export function ehUuid(valor: string): boolean {
 
 export async function buscarImovel(banco: Banco, id: string): Promise<Imovel | null> {
   return lerImovelPorId(id, banco);
+}
+
+export interface FotoDoImovel {
+  id: string;
+  caminho: string; // arquivo no Storage
+  url: string; // endereço público
+  legenda: string;
+}
+
+// Fotos na ordem de exibição (a primeira é a capa). `temLegenda` é falso
+// enquanto a coluna `legenda` não existir no banco.
+export async function lerFotos(
+  banco: Banco,
+  imovelId: string
+): Promise<{ fotos: FotoDoImovel[]; temLegenda: boolean }> {
+  const { data, error } = await banco
+    .from("imovel_fotos")
+    .select("*")
+    .eq("imovel_id", imovelId)
+    .order("ordem", { ascending: true });
+  if (error) throw new Error(error.message);
+  const linhas: any[] = data ?? [];
+  return {
+    temLegenda: linhas.some((linha) => "legenda" in linha),
+    fotos: linhas.map((linha) => ({
+      id: linha.id,
+      caminho: linha.url,
+      url: obterUrlPublicaFoto(banco, linha.url),
+      legenda: linha.legenda ?? "",
+    })),
+  };
 }
 
 export async function buscarCliente(banco: Banco, id: string): Promise<Cliente | null> {

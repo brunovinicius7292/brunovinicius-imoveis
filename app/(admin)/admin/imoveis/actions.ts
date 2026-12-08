@@ -226,7 +226,7 @@ async function duplicarFotos(
 ): Promise<string | undefined> {
   const { data: fotosOriginais, error: erroFotos } = await supabase
     .from("imovel_fotos")
-    .select("url, ordem")
+    .select("*") // inclui a legenda, quando a coluna existe
     .eq("imovel_id", imovelOrigemId)
     .order("ordem", { ascending: true });
 
@@ -255,6 +255,7 @@ async function duplicarFotos(
       imovel_id: imovelDestinoId,
       url: novoCaminho,
       ordem: foto.ordem,
+      ...(foto.legenda != null && { legenda: foto.legenda }),
     });
 
     if (erroInsercao) {
