@@ -1,8 +1,8 @@
 // Service worker da área do corretor. Guarda SOMENTE a tela de "sem conexão" e
 // um ícone. Nenhuma página, resposta de API, dado de cliente/imóvel ou foto é
 // armazenado no aparelho.
-const CACHE = "corretor-casco-v1";
-const ARQUIVOS = ["/corretor-offline.html", "/corretor-icones/icone-192.png"];
+const CACHE = "corretor-casco-v2";
+const ARQUIVOS = ["/corretor-offline.html", "/corretor-icones/icone-192.png?v=2"];
 
 self.addEventListener("install", (evento) => {
   evento.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ARQUIVOS)));
