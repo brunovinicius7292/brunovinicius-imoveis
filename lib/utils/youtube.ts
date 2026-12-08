@@ -9,6 +9,8 @@ export function extrairIdYoutube(url: string): string | null {
 
   try {
     const urlObj = new URL(url.trim());
+    // Só endereços da web: o link salvo nunca pode ser "javascript:" etc.
+    if (urlObj.protocol !== "https:" && urlObj.protocol !== "http:") return null;
     const host = urlObj.hostname.replace(/^www\./, "").replace(/^m\./, "");
 
     if (host === "youtu.be") {
@@ -32,6 +34,9 @@ export function extrairIdYoutube(url: string): string | null {
     return null;
   }
 }
+
+export const MENSAGEM_VIDEO_INVALIDO =
+  "Link do YouTube inválido. Use um link completo (youtube.com/watch?v=...) ou curto (youtu.be/...).";
 
 export function ehLinkYoutubeValido(url: string): boolean {
   return extrairIdYoutube(url) !== null;

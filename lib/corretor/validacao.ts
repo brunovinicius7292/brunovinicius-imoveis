@@ -67,12 +67,14 @@ const listaDeTipos: Regra = (valor) => {
   return { valor: valor.map((item: string) => item.trim()) };
 };
 
+// Mesma regra do formulário do admin (ehLinkYoutubeValido). Vazio remove.
 const youtube: Regra = (valor) => {
-  if (valor === null || valor === "") return { valor: null };
-  if (typeof valor !== "string" || valor.length > 300 || !ehLinkYoutubeValido(valor)) {
-    return falha("link do YouTube inválido");
-  }
-  return { valor };
+  if (valor === null) return { valor: null };
+  if (typeof valor !== "string") return falha("link do YouTube inválido");
+  const limpo = valor.trim();
+  if (!limpo) return { valor: null };
+  if (limpo.length > 300 || !ehLinkYoutubeValido(limpo)) return falha("link do YouTube inválido");
+  return { valor: limpo };
 };
 
 const REGRAS_CLIENTE: Record<string, Regra> = {

@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Campo, classesInput } from "@/components/ui/CampoFormulario";
 import { Finalidade, Imovel } from "@/lib/types/imovel";
-import { ehLinkYoutubeValido } from "@/lib/utils/youtube";
+import { ehLinkYoutubeValido, MENSAGEM_VIDEO_INVALIDO } from "@/lib/utils/youtube";
 import { SugestoesFormulario } from "@/lib/supabase/imoveis-admin";
 import {
   atualizarImovel,
@@ -65,9 +65,7 @@ export default function ImovelForm({
     setSucesso(false);
 
     if (videoYoutubeUrl && !ehLinkYoutubeValido(videoYoutubeUrl)) {
-      setErro(
-        "Link do YouTube inválido. Use um link completo (youtube.com/watch?v=...) ou curto (youtu.be/...)."
-      );
+      setErro(MENSAGEM_VIDEO_INVALIDO);
       return;
     }
 

@@ -13,6 +13,7 @@ vi.mock("@/lib/supabase/service", () => ({
 
 import { LIMITE_POR_IP, zerarLimites } from "@/lib/corretor/api";
 import * as clientes from "@/app/api/corretor/v1/clientes/route";
+import * as imoveis from "@/app/api/corretor/v1/imoveis/route";
 import * as imovelPorId from "@/app/api/corretor/v1/imoveis/[id]/route";
 import * as compatibilidade from "@/app/api/corretor/v1/compatibilidade/route";
 
@@ -149,6 +150,32 @@ describe("regras da API", () => {
 
     const depois = await compativeis();
     expect(depois[0].motivo).toBe("3 quartos, 2 vagas, dentro do orçamento");
+  });
+
+  it("POST, PATCH e GET tratam o vídeo com a mesma validação", async () => {
+    const link = "https://youtu.be/dQw4w9WgXcQ";
+    const novoImovel = { titulo: "Outro", finalidade: "venda", tipo: "Casa", bairro: "Centro", preco: 1 };
+    const postar = (video_youtube_url: string) =>
+      imoveis.POST(
+        requisicao("imoveis", { metodo: "POST", corpo: { ...novoImovel, video_youtube_url } }),
+        semId
+      );
+    const alterar = (video_youtube_url: string | null) =>
+      imovelPorId.PATCH(
+        requisicao(`imoveis/${ID_IMOVEL}`, { metodo: "PATCH", corpo: { video_youtube_url } }),
+        { params: { id: ID_IMOVEL } }
+      );
+
+    expect((await postar("https://vimeo.com/1")).status).toBe(400);
+    expect(fake.db.imoveis).toHaveLength(1);
+    expect((await (await postar(link)).json()).dados.video_youtube_url).toBe(link);
+
+    expect((await alterar("https://vimeo.com/1")).status).toBe(400);
+    expect((await (await alterar(link)).json()).dados.video_youtube_url).toBe(link);
+
+    const lido = await imovelPorId.GET(requisicao(`imoveis/${ID_IMOVEL}`), { params: { id: ID_IMOVEL } });
+    expect((await lido.json()).dados.video_youtube_url).toBe(link);
+    expect((await (await alterar(null)).json()).dados.video_youtube_url).toBeNull();
   });
 
   it("não expõe DELETE", () => {
