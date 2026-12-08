@@ -85,6 +85,25 @@ export async function enviarFoto(formData: FormData) {
   return { sucesso: resultado.sucesso, erro: resultado.erro };
 }
 
+// Grava ou remove (texto vazio) o vídeo do imóvel.
+export async function definirVideo(id: string, link: string) {
+  const banco = await exigirCorretor();
+  if (!repositorio.ehUuid(id)) return { ok: false, erro: "Imóvel inválido." };
+
+  const validacao = validarImovel({ video_youtube_url: link }, {});
+  if (!validacao.ok) return { ok: false, erro: "Link do YouTube inválido." };
+
+  try {
+    await repositorio.atualizarImovel(banco, id, validacao.linha);
+  } catch (erro) {
+    console.error("Erro ao salvar vídeo (corretor):", (erro as Error).message);
+    return { ok: false, erro: "Não foi possível salvar o vídeo." };
+  }
+  revalidatePath("/admin/imoveis");
+  revalidatePath(`/corretor/imoveis/${id}`);
+  return { ok: true };
+}
+
 export async function definirPublicado(id: string, publicado: boolean) {
   const banco = await exigirCorretor();
   if (!repositorio.ehUuid(id) || typeof publicado !== "boolean") return { ok: false };

@@ -11,6 +11,7 @@ import { lerNumero } from "@/components/corretor/numero";
 import { enviarFotosReduzidas } from "@/components/corretor/fotos";
 import { definirPublicado, ResultadoSalvar, salvarImovel } from "@/app/corretor/actions";
 import type { SugestoesFormulario } from "@/lib/supabase/imoveis-admin";
+import { ehLinkYoutubeValido, MENSAGEM_VIDEO_INVALIDO } from "@/lib/utils/youtube";
 
 export default function FormImovel({
   sugestoes,
@@ -31,6 +32,7 @@ export default function FormImovel({
   const [vagas, setVagas] = useState("");
   const [area, setArea] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [video, setVideo] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
   const [publicado, setPublicado] = useState(false);
 
@@ -41,6 +43,10 @@ export default function FormImovel({
   const [pendencia, setPendencia] = useState<{ id: string; aviso: string } | null>(null);
 
   async function salvar(confirmar: boolean) {
+    if (video.trim() && !ehLinkYoutubeValido(video)) {
+      setResultado({ ok: false, erro: MENSAGEM_VIDEO_INVALIDO });
+      return;
+    }
     setSalvando(true);
     setResultado(null);
 
@@ -60,6 +66,7 @@ export default function FormImovel({
           vagas: lerNumero(vagas) ?? 0,
           area_m2: lerNumero(area) ?? 0,
           descricao,
+          video_youtube_url: video,
           publicado: false,
         },
         confirmar
@@ -166,6 +173,9 @@ export default function FormImovel({
       </div>
       <Campo label="Descrição">
         <textarea rows={5} maxLength={10000} value={descricao} onChange={(e) => setDescricao(e.target.value)} className={campo} />
+      </Campo>
+      <Campo label="Link do YouTube (opcional)">
+        <input type="url" inputMode="url" maxLength={300} placeholder="https://youtu.be/..." value={video} onChange={(e) => setVideo(e.target.value)} className={campo} />
       </Campo>
       <Campo label="Fotos (a primeira vira a capa)">
         <input type="file" accept="image/*" multiple onChange={(e) => setFotos(Array.from(e.target.files ?? []))} className={campo} />

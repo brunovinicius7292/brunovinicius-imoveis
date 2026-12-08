@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import AdicionarFotos from "@/components/corretor/AdicionarFotos";
 import BotaoCopiar from "@/components/corretor/BotaoCopiar";
 import InterruptorPublicado from "@/components/corretor/InterruptorPublicado";
+import VideoImovel from "@/components/corretor/VideoImovel";
 import { CartaoCliente } from "@/components/corretor/Cartoes";
 import { resumirCliente } from "@/components/corretor/resumos";
 import { cartao } from "@/components/corretor/estilos";
@@ -59,6 +60,7 @@ export default async function FichaImovel({ params }: { params: { id: string } }
         </div>
       )}
       <AdicionarFotos imovelId={imovel.id} />
+      <VideoImovel id={imovel.id} titulo={imovel.titulo} link={imovel.videoYoutubeUrl ?? ""} />
 
       {imovel.descricao && (
         <div className={cartao}>
