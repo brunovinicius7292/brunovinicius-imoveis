@@ -186,7 +186,8 @@ export default function Galeria({
             type="button"
             onClick={() => setLightboxAberto(false)}
             aria-label="Fechar"
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            // safe-area: no app instalado o topo fica sob a barra de status.
+            className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
           >
             <svg
               viewBox="0 0 24 24"

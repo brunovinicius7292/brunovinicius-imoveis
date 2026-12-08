@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import FotoPlaceholder from "@/components/ui/FotoPlaceholder";
 import { obterThumbnailYoutube } from "@/lib/utils/youtube";
 
@@ -16,23 +16,41 @@ export default function FotoCardRadar({
   fotoCapaUrl,
   videoYoutubeUrl,
   alt,
+  className = "h-16 w-16 shrink-0 rounded-lg",
+  semFoto,
+  larguraOtimizada,
 }: {
   fotoCapaUrl?: string;
   videoYoutubeUrl?: string;
   alt: string;
+  className?: string;
+  semFoto?: React.ReactNode;
+  // Pede ao Next uma versão leve da foto; se ele falhar, usa a original.
+  larguraOtimizada?: number;
 }) {
   const temFotoReal = Boolean(fotoCapaUrl);
+  // Em miniatura pequena a capa "hq" já basta e pesa bem menos.
+  const miniaturaPequena = larguraOtimizada != null && larguraOtimizada <= 384;
   const thumbnailMax = temFotoReal
     ? null
-    : obterThumbnailYoutube(videoYoutubeUrl);
+    : obterThumbnailYoutube(videoYoutubeUrl, miniaturaPequena ? "hqdefault" : "maxresdefault");
   const thumbnailFallback = temFotoReal
     ? null
     : obterThumbnailYoutube(videoYoutubeUrl, "hqdefault");
 
-  const [src, setSrc] = useState<string | null>(fotoCapaUrl || thumbnailMax || null);
+  const fotoLeve =
+    fotoCapaUrl && larguraOtimizada
+      ? `/_next/image?url=${encodeURIComponent(fotoCapaUrl)}&w=${larguraOtimizada}&q=70`
+      : null;
+
+  const [src, setSrc] = useState<string | null>(
+    fotoLeve || fotoCapaUrl || thumbnailMax || null
+  );
 
   function usarFallbackOuPlaceholder() {
-    if (thumbnailFallback && src !== thumbnailFallback) {
+    if (fotoLeve && src === fotoLeve) {
+      setSrc(fotoCapaUrl!);
+    } else if (thumbnailFallback && src !== thumbnailFallback) {
       setSrc(thumbnailFallback);
     } else {
       setSrc(null);
@@ -48,13 +66,25 @@ export default function FotoCardRadar({
     }
   }
 
+  // Se a imagem falhou antes de a página ficar interativa, o onError não
+  // dispara: confere o elemento depois de montar.
+  const imagemRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const img = imagemRef.current;
+    if (img?.complete && img.naturalWidth === 0 && img.getBoundingClientRect().width > 0) {
+      usarFallbackOuPlaceholder();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src]);
+
   if (!src) {
-    return <FotoPlaceholder className="h-16 w-16 shrink-0 rounded-lg" />;
+    return <>{semFoto ?? <FotoPlaceholder className={className} />}</>;
   }
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={imagemRef}
       src={src}
       alt={alt}
       width={64}
@@ -62,7 +92,7 @@ export default function FotoCardRadar({
       loading="lazy"
       onLoad={handleLoad}
       onError={usarFallbackOuPlaceholder}
-      className="h-16 w-16 shrink-0 rounded-lg object-cover"
+      className={`${className} object-cover`}
     />
   );
 }
