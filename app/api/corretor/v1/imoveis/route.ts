@@ -4,44 +4,54 @@ import {
   formatarImovelApi,
   invalido,
   lerCorpoCriacao,
+  lerPagina,
   lerParametros,
-  paginar,
   responder,
   rota,
 } from "@/lib/corretor/api";
-import { buscarImovel, criarImovel, lerImoveis } from "@/lib/corretor/repositorio";
-import { imovelAtendeFiltros } from "@/lib/corretor/busca";
+import { buscarImovel, criarImovel } from "@/lib/corretor/repositorio";
+import { semAcentos } from "@/lib/corretor/busca";
+import { buscarImoveis } from "@/lib/corretor/consulta-imoveis";
+import { lerFiltros, PARAMETROS_FILTRO } from "@/lib/corretor/filtros-imoveis";
+import { getSugestoesFormulario } from "@/lib/supabase/imoveis-admin";
 import { validarImovel } from "@/lib/corretor/validacao";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
-const FILTROS = ["q", "publicado", "finalidade", "bairro", "quartos", "vagas", "preco_max"];
-
+// Sem `finalidade` e ordenando por preço, a lista vem com o grupo de venda
+// seguido do de aluguel, e cada item informa o seu em `grupo`.
 export const GET = rota(async (requisicao, banco) => {
-  const parametros = lerParametros(requisicao, [...FILTROS, ...PARAMETROS_PAGINA]);
-  const publicado = parametros.texto("publicado");
-  const finalidade = parametros.texto("finalidade");
-  if (publicado && publicado !== "true" && publicado !== "false") {
-    throw invalido({ publicado: "use true ou false" });
-  }
-  if (finalidade && finalidade !== "venda" && finalidade !== "aluguel") {
-    throw invalido({ finalidade: "use venda ou aluguel" });
+  const parametros = lerParametros(requisicao, [...PARAMETROS_FILTRO, ...PARAMETROS_PAGINA]);
+  const { filtros, erros } = lerFiltros(parametros.texto);
+  if (Object.keys(erros).length) throw invalido(erros);
+
+  if (filtros.categoria) {
+    const { tipos } = await getSugestoesFormulario(banco);
+    const pedida = semAcentos(filtros.categoria);
+    if (!tipos.some((tipo) => semAcentos(tipo) === pedida)) {
+      throw invalido({ categoria: `use uma destas: ${tipos.join(", ")}` });
+    }
   }
 
-  const filtros = {
-    q: parametros.texto("q"),
-    publicado: publicado ? publicado === "true" : undefined,
-    finalidade: finalidade as "venda" | "aluguel" | undefined,
-    bairro: parametros.texto("bairro"),
-    quartos: parametros.numero("quartos", { inteiro: true }),
-    vagas: parametros.numero("vagas", { inteiro: true }),
-    precoMax: parametros.numero("preco_max"),
-  };
-  const imoveis = (await lerImoveis(banco)).filter((i) => imovelAtendeFiltros(i, filtros));
-  const { itens, ...pagina } = paginar(imoveis, parametros);
-  return responder({ dados: itens.map(formatarImovelApi), ...pagina });
+  const { limit, offset, desde } = lerPagina(parametros);
+  const agrupar = !filtros.finalidade && filtros.ordem !== "recentes";
+  const { itens, total } = await buscarImoveis(banco, filtros, {
+    agrupar,
+    desde,
+    pagina: { limit, offset },
+  });
+
+  return responder({
+    dados: itens.map(({ grupo, imovel }) => ({
+      ...formatarImovelApi(imovel),
+      ...(agrupar && { grupo }),
+    })),
+    total,
+    limit,
+    offset,
+  });
 });
 
 export const POST = rota(async (requisicao, banco) => {

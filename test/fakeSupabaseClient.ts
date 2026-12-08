@@ -5,13 +5,62 @@
 import { vi } from "vitest";
 
 type Linha = Record<string, any>;
-type Resultado = { data: any; error: { message: string } | null };
+type Resultado = { data: any; error: { message: string } | null; count?: number };
+
+// Subconjunto dos operadores do PostgREST, com a semântica do Postgres: nulo
+// nunca satisfaz comparação e datas são comparadas como instantes.
+function comparar(linha: Linha, coluna: string, operador: string, valor: any): boolean {
+  const atual = linha[coluna];
+  if (atual == null) return false;
+  if (operador === "eq") return String(atual) === String(valor);
+  if (operador === "in") return (valor as any[]).includes(atual);
+  if (operador === "imatch") return new RegExp(valor, "i").test(String(atual));
+
+  const numero = (v: any) => (coluna.endsWith("_em") ? Date.parse(v) : Number(v));
+  if (operador === "gte") return numero(atual) >= numero(valor);
+  if (operador === "lte") return numero(atual) <= numero(valor);
+  if (operador === "lt") return numero(atual) < numero(valor);
+  throw new Error(`operador não suportado no fake: ${operador}`);
+}
+
+// Separa por vírgulas fora de parênteses e de aspas.
+function separar(expressao: string): string[] {
+  const partes = [""];
+  let nivel = 0;
+  let aspas = false;
+  for (let i = 0; i < expressao.length; i++) {
+    const c = expressao[i];
+    if (aspas && c === "\\") {
+      partes[partes.length - 1] += c + expressao[++i];
+      continue;
+    }
+    if (c === '"') aspas = !aspas;
+    else if (!aspas && c === "(") nivel++;
+    else if (!aspas && c === ")") nivel--;
+    else if (!aspas && nivel === 0 && c === ",") {
+      partes.push("");
+      continue;
+    }
+    partes[partes.length - 1] += c;
+  }
+  return partes;
+}
+
+function avaliarCondicao(linha: Linha, condicao: string): boolean {
+  const grupo = condicao.match(/^and\((.*)\)$/);
+  if (grupo) return separar(grupo[1]).every((parte) => avaliarCondicao(linha, parte));
+
+  const [, coluna, operador, bruto] = condicao.match(/^(\w+)\.(\w+)\.(.*)$/)!;
+  const valor = bruto.startsWith('"') ? bruto.slice(1, -1).replace(/\\(.)/g, "$1") : bruto;
+  return comparar(linha, coluna, operador, valor);
+}
 
 class FakeQueryBuilder implements PromiseLike<Resultado> {
-  private filtros: [string, any][] = [];
+  private filtros: ((linha: Linha) => boolean)[] = [];
+  private contar = false;
   private operacao: "select" | "insert" | "update" | "delete" = "select";
   private payload: any;
-  private ordens: [string, boolean][] = [];
+  private ordens: [string, boolean, boolean?][] = [];
   private intervalo?: [number, number];
   private limiteN?: number;
   private modoUnico: "single" | "maybeSingle" | null = null;
@@ -27,7 +76,8 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
     private gerarId: () => string
   ) {}
 
-  select(_colunas?: string) {
+  select(_colunas?: string, opcoes?: { count?: "exact" }) {
+    if (opcoes?.count) this.contar = true;
     if (!this.operacaoTravada) {
       this.operacao = "select";
     }
@@ -51,11 +101,34 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
     return this;
   }
   eq(coluna: string, valor: any) {
-    this.filtros.push([coluna, valor]);
+    this.filtros.push((linha) => linha[coluna] === valor);
     return this;
   }
-  order(coluna: string, opcoes?: { ascending?: boolean }) {
-    this.ordens.push([coluna, opcoes?.ascending ?? true]);
+  in(coluna: string, valores: any[]) {
+    return this.filter(coluna, "in", valores);
+  }
+  gte(coluna: string, valor: any) {
+    return this.filter(coluna, "gte", valor);
+  }
+  lte(coluna: string, valor: any) {
+    return this.filter(coluna, "lte", valor);
+  }
+  // Só o caso usado: "não é true" (inclui nulo).
+  not(coluna: string, _operador: "is", valor: boolean) {
+    this.filtros.push((linha) => linha[coluna] !== valor);
+    return this;
+  }
+  filter(coluna: string, operador: string, valor: any) {
+    this.filtros.push((linha) => comparar(linha, coluna, operador, valor));
+    return this;
+  }
+  or(expressao: string) {
+    const condicoes = separar(expressao);
+    this.filtros.push((linha) => condicoes.some((c) => avaliarCondicao(linha, c)));
+    return this;
+  }
+  order(coluna: string, opcoes?: { ascending?: boolean; nullsFirst?: boolean }) {
+    this.ordens.push([coluna, opcoes?.ascending ?? true, opcoes?.nullsFirst]);
     return this;
   }
   range(inicio: number, fim: number) {
@@ -76,9 +149,7 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
   }
 
   private aplicarFiltros(linhas: Linha[]) {
-    return linhas.filter((linha) =>
-      this.filtros.every(([coluna, valor]) => linha[coluna] === valor)
-    );
+    return linhas.filter((linha) => this.filtros.every((filtro) => filtro(linha)));
   }
 
   private executar(): Resultado {
@@ -87,7 +158,10 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
 
       if (this.ordens.length) {
         linhas = [...linhas].sort((a, b) => {
-          for (const [coluna, ascendente] of this.ordens) {
+          for (const [coluna, ascendente, nulosPrimeiro] of this.ordens) {
+            if (nulosPrimeiro !== undefined && (a[coluna] == null) !== (b[coluna] == null)) {
+              return (a[coluna] == null) === nulosPrimeiro ? -1 : 1;
+            }
             const x = a[coluna] ?? 0;
             const y = b[coluna] ?? 0;
             if (x === y) continue;
@@ -96,6 +170,7 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
           return 0;
         });
       }
+      const count = this.contar ? linhas.length : undefined;
       if (this.intervalo) {
         linhas = linhas.slice(this.intervalo[0], this.intervalo[1] + 1);
       }
@@ -111,7 +186,7 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
           ? { data: { ...linhas[0] }, error: null }
           : { data: null, error: { message: "Nenhum registro encontrado." } };
       }
-      return { data: linhas.map((linha) => ({ ...linha })), error: null };
+      return { data: linhas.map((linha) => ({ ...linha })), error: null, count };
     }
 
     if (this.operacao === "insert") {

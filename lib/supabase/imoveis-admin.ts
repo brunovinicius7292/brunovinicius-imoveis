@@ -10,7 +10,7 @@ type ClienteSupabase = ReturnType<typeof createSupabaseServerClient>;
 // Mesma lógica de capa usada no site público (lib/supabase/imoveis.ts): a
 // foto com a menor `ordem` é a capa. Precisa da linha com `imovel_fotos`
 // incluído na consulta (ver `select` abaixo).
-function mapRowParaImovelAdmin(row: any, supabase: ClienteSupabase): Imovel {
+export function mapRowParaImovelAdmin(row: any, supabase: ClienteSupabase): Imovel {
   const fotos = (row.imovel_fotos ?? []) as { url: string; ordem: number }[];
   const capa = fotos.length > 0 ? ordenarFotosPorOrdem(fotos)[0] : null;
 

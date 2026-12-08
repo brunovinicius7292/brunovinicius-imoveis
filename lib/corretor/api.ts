@@ -152,22 +152,32 @@ export function lerParametros(requisicao: Request, permitidos: string[]) {
 export const PARAMETROS_PAGINA = ["limit", "offset", "desde"];
 
 // `desde` aceita AAAA-MM-DD (meia-noite no horário da Bahia) ou data ISO completa.
-export function paginar<T extends { criadoEm?: string }>(
-  itens: T[],
-  parametros: ReturnType<typeof lerParametros>
-) {
+export function lerPagina(parametros: ReturnType<typeof lerParametros>) {
   const limit = parametros.numero("limit", { inteiro: true }) ?? 20;
   const offset = parametros.numero("offset", { inteiro: true }) ?? 0;
   if (limit < 1 || limit > 100) throw invalido({ limit: "use um valor de 1 a 100" });
 
-  let filtrados = itens;
-  const desde = parametros.texto("desde");
-  if (desde) {
-    const data = /^\d{4}-\d{2}-\d{2}$/.test(desde) ? `${desde}T00:00:00-03:00` : desde;
+  let desde: string | undefined;
+  const informado = parametros.texto("desde");
+  if (informado) {
+    const data = /^\d{4}-\d{2}-\d{2}$/.test(informado) ? `${informado}T00:00:00-03:00` : informado;
     const corte = /^\d{4}-\d{2}-\d{2}T/.test(data) ? Date.parse(data) : NaN;
     if (Number.isNaN(corte)) throw invalido({ desde: "use AAAA-MM-DD ou data ISO 8601" });
-    filtrados = itens.filter((item) => item.criadoEm && Date.parse(item.criadoEm) >= corte);
+    desde = new Date(corte).toISOString();
   }
+
+  return { limit, offset, desde };
+}
+
+// Recorte em memória, para as listas que não são paginadas na consulta.
+export function paginar<T extends { criadoEm?: string }>(
+  itens: T[],
+  parametros: ReturnType<typeof lerParametros>
+) {
+  const { limit, offset, desde } = lerPagina(parametros);
+  const filtrados = desde
+    ? itens.filter((item) => item.criadoEm && Date.parse(item.criadoEm) >= Date.parse(desde))
+    : itens;
 
   return { itens: filtrados.slice(offset, offset + limit), total: filtrados.length, limit, offset };
 }

@@ -183,3 +183,78 @@ describe("regras da API", () => {
     expect(imovelPorId).not.toHaveProperty("DELETE");
   });
 });
+
+describe("GET /imoveis: filtros e ordem", () => {
+  const imovel = (id: string, extra: Record<string, unknown>) => ({
+    ...fake.db.imoveis[0],
+    id,
+    ...extra,
+  });
+  beforeEach(() => {
+    fake.db.imoveis = [
+      imovel("v250", { preco: 250000, quartos: 3 }),
+      imovel("v500", { preco: 500000, quartos: 1, tipo: "Apartamento", criado_em: "2026-05-03T12:00:00Z" }),
+      imovel("a900", { finalidade: "aluguel", preco: 900, criado_em: "2026-05-04T12:00:00Z" }),
+      imovel("dois", { finalidade: "venda_aluguel", preco: 400000, preco_aluguel: 1500, criado_em: "2026-05-05T12:00:00Z" }),
+    ];
+  });
+
+  const listar = async (consulta: string) => {
+    const resposta = await imoveis.GET(requisicao(`imoveis?${consulta}`), semId);
+    return { status: resposta.status, ...(await resposta.json()) };
+  };
+  const ids = async (consulta: string) => (await listar(consulta)).dados.map((d: any) => d.id);
+
+  it.each([
+    ["finalidade=venda&preco_min=300000", ["dois", "v500"]],
+    ["finalidade=venda&preco_min=200000&preco_max=450000", ["dois", "v250"]],
+    ["finalidade=aluguel&ordem=preco_asc", ["a900", "dois"]],
+    ["finalidade=aluguel&ordem=preco_desc", ["dois", "a900"]],
+    ["finalidade=venda&ordem=recentes", ["dois", "v500", "v250"]],
+    ["categoria=apartamento", ["v500"]],
+    ["quartos_min=2", ["dois", "a900", "v250"]],
+    ["quartos=2", ["dois", "a900", "v250"]],
+    ["quartos=2&quartos_min=2", ["dois", "a900", "v250"]],
+    ["preco_max=260000", ["dois", "a900", "v250"]],
+  ])("%s", async (consulta, esperado) => {
+    expect(await ids(consulta)).toEqual(esperado);
+  });
+
+  it("sem finalidade, a ordem por preço vem agrupada e identifica o grupo", async () => {
+    const corpo = await listar("ordem=preco_asc");
+    expect(corpo.dados.map((d: any) => `${d.grupo}:${d.id}`)).toEqual([
+      "venda:v250",
+      "venda:dois",
+      "venda:v500",
+      "aluguel:a900",
+      "aluguel:dois",
+    ]);
+    expect(corpo.total).toBe(5);
+    expect((await listar("")).dados[0]).not.toHaveProperty("grupo");
+  });
+
+  it("mantém limit, offset, total e desde", async () => {
+    const corpo = await listar("finalidade=venda&ordem=preco_asc&limit=1&offset=1");
+    expect(corpo).toMatchObject({ total: 3, limit: 1, offset: 1 });
+    expect(corpo.dados[0].id).toBe("dois");
+    expect(await ids("desde=2026-05-04")).toEqual(["dois", "a900"]);
+    expect((await listar("finalidade=venda&offset=50")).dados).toEqual([]);
+  });
+
+  it.each([
+    "preco_min=abc",
+    "preco_min=-1",
+    "preco_min=10&preco_max=5",
+    "quartos_min=1.5",
+    "quartos_min=-2",
+    "quartos=2&quartos_min=3",
+    "ordem=preco",
+    "categoria=castelo",
+    "finalidade=venda_aluguel",
+    "precomin=1",
+  ])("rejeita %s", async (consulta) => {
+    const corpo = await listar(consulta);
+    expect(corpo.status).toBe(400);
+    expect(corpo.erro).toBe("dados inválidos");
+  });
+});
