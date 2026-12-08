@@ -6,16 +6,13 @@ import { Campo } from "@/components/ui/CampoFormulario";
 import AlertaDuplicado from "@/components/corretor/AlertaDuplicado";
 import BarraSalvar from "@/components/corretor/BarraSalvar";
 import { campo, cartao } from "@/components/corretor/estilos";
-import { lerNumero } from "@/components/corretor/numero";
+import { lerNumero, numeroParaCampo as paraTexto } from "@/components/corretor/numero";
 import { useAvisoSaida } from "@/components/corretor/useAvisoSaida";
 import { editarImovel, ResultadoSalvar } from "@/app/corretor/actions";
 import type { SugestoesFormulario } from "@/lib/supabase/imoveis-admin";
 import type { Finalidade, Imovel } from "@/lib/types/imovel";
 import { ehLinkYoutubeValido, MENSAGEM_VIDEO_INVALIDO } from "@/lib/utils/youtube";
 import { ROTULOS_FINALIDADE } from "@/lib/utils/preco";
-
-// Vírgula decimal, para lerNumero não confundir com ponto de milhar.
-const paraTexto = (n?: number) => (n == null ? "" : String(n).replace(".", ","));
 
 export default function FormEditarImovel({
   imovel,

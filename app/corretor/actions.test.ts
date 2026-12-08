@@ -18,9 +18,11 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import {
+  alterarMomento,
   apagarFoto,
   apagarTodasFotos,
   duplicar,
+  editarCliente,
   editarImovel,
   excluirClienteDoApp,
   excluirImovelDoApp,
@@ -74,6 +76,22 @@ const formulario = (mudancas: Record<string, unknown> = {}) => ({
   ...mudancas,
 });
 
+const formularioCliente = (mudancas: Record<string, unknown> = {}) => ({
+  nome: "Maria Souza",
+  whatsapp: "(73) 99999-8888",
+  finalidade: "aluguel",
+  interesse_tipos: ["Casa"],
+  valor_min: 500,
+  valor_max: 1500,
+  forma_pagamento: "a_vista",
+  quartos_min: 2,
+  vagas_min: 1,
+  financiamento: "nao_aceita",
+  temperatura: "quente",
+  observacoes: "Prefere o centro",
+  ...mudancas,
+});
+
 const original = process.env.CORRETOR_USER_IDS;
 afterAll(() => {
   process.env.CORRETOR_USER_IDS = original;
@@ -89,7 +107,10 @@ beforeEach(() => {
     { id: "f2", imovel_id: A, url: `${A}/2.jpg`, ordem: 1, legenda: "Sala" },
     { id: "f3", imovel_id: B, url: `${B}/3.jpg`, ordem: 0, legenda: null }
   );
-  fake.db.clientes = [{ id: A, nome: "Maria", whatsapp: "(73) 99999-8888" }];
+  fake.db.clientes = [
+    { id: A, nome: "Maria", whatsapp: "(73) 99999-8888", momento: "buscando" },
+    { id: B, nome: "João", whatsapp: "73988887777", momento: "buscando" },
+  ];
 });
 
 const fotos = () => fake.db.imovel_fotos;
@@ -115,6 +136,8 @@ describe("acesso", () => {
     ["salvarLegenda", () => salvarLegenda(A, "f1", "Fachada")],
     ["excluirImovelDoApp", () => excluirImovelDoApp(A, "EXCLUIR")],
     ["excluirClienteDoApp", () => excluirClienteDoApp(A, "EXCLUIR")],
+    ["editarCliente", () => editarCliente(A, formularioCliente(), true)],
+    ["alterarMomento", () => alterarMomento(A, "fechado")],
   ];
 
   it.each(chamadas)("%s: fora de CORRETOR_USER_IDS não grava nada", async (_nome, chamar) => {
@@ -270,7 +293,7 @@ describe("exclusões", () => {
       expect(await excluirClienteDoApp(A, palavra)).toMatchObject({ ok: false });
     }
     expect(fake.db.imoveis).toHaveLength(2);
-    expect(fake.db.clientes).toHaveLength(1);
+    expect(fake.db.clientes).toHaveLength(2);
     expect(fake.storage.remove).not.toHaveBeenCalled();
   });
 
@@ -290,7 +313,55 @@ describe("exclusões", () => {
 
   it("excluir cliente", async () => {
     await expect(excluirClienteDoApp(A, "EXCLUIR")).rejects.toThrow("NEXT_REDIRECT");
-    expect(fake.db.clientes).toHaveLength(0);
+    expect(fake.db.clientes.map((c) => c.id)).toEqual([B]);
+  });
+});
+
+describe("editar cliente", () => {
+  const maria = () => fake.db.clientes.find((c) => c.id === A)!;
+
+  it("grava todos os campos do painel admin", async () => {
+    expect(await editarCliente(A, formularioCliente(), false)).toEqual({ ok: true, id: A });
+    expect(maria()).toMatchObject({
+      nome: "Maria Souza",
+      finalidade: "aluguel",
+      interesse_tipos: ["Casa"],
+      valor_min: 500,
+      valor_max: 1500,
+      forma_pagamento: "a_vista",
+      quartos_min: 2,
+      vagas_min: 1,
+      financiamento: "nao_aceita",
+      temperatura: "quente",
+      observacoes: "Prefere o centro",
+      momento: "buscando",
+    });
+  });
+
+  it.each([
+    ["nome vazio", { nome: "" }],
+    ["WhatsApp curto", { whatsapp: "123" }],
+    ["mínimo maior que o máximo", { valor_min: 2000 }],
+    ["quartos fora das opções", { quartos_min: 7 }],
+  ])("recusa %s", async (_caso, mudancas) => {
+    expect(await editarCliente(A, formularioCliente(mudancas), true)).toMatchObject({ ok: false });
+    expect(maria().nome).toBe("Maria");
+  });
+
+  it("o próprio WhatsApp não conta; o de outro cliente avisa", async () => {
+    expect(await editarCliente(A, formularioCliente({ whatsapp: "73999998888" }), false)).toMatchObject({ ok: true });
+    const doJoao = formularioCliente({ whatsapp: "(73) 98888-7777" });
+    expect(await editarCliente(A, doJoao, false)).toMatchObject({ duplicados: [{ id: B }] });
+    expect(await editarCliente(A, doJoao, true)).toMatchObject({ ok: true });
+  });
+
+  it("momento: encerrar exige o motivo e registra no histórico", async () => {
+    expect(await alterarMomento(A, "encerrado_sem_negocio")).toMatchObject({ ok: false });
+    expect(maria().momento).toBe("buscando");
+    expect(await alterarMomento(A, "encerrado_sem_negocio", "desistiu")).toEqual({ ok: true });
+    expect(maria()).toMatchObject({ momento: "encerrado_sem_negocio", motivo_encerramento: "desistiu" });
+    expect(fake.db.cliente_atividades).toHaveLength(1);
+    expect(await alterarMomento(A, "inventado" as never)).toMatchObject({ ok: false });
   });
 });
 

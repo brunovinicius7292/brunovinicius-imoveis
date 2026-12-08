@@ -4,9 +4,13 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Campo } from "@/components/ui/CampoFormulario";
 import AlertaDuplicado from "@/components/corretor/AlertaDuplicado";
-import { botao, campo, chip } from "@/components/corretor/estilos";
-import { lerNumero } from "@/components/corretor/numero";
-import { ResultadoSalvar, salvarCliente } from "@/app/corretor/actions";
+import BarraSalvar from "@/components/corretor/BarraSalvar";
+import { botao, botaoClaro, campo, chip } from "@/components/corretor/estilos";
+import { lerNumero, numeroParaCampo } from "@/components/corretor/numero";
+import { useAvisoSaida } from "@/components/corretor/useAvisoSaida";
+import { editarCliente, ResultadoSalvar, salvarCliente } from "@/app/corretor/actions";
+import type { Cliente } from "@/lib/types/cliente";
+import { capitalizarPalavras, chaveNormalizada } from "@/lib/utils/texto";
 import {
   ROTULOS_FINANCIAMENTO,
   ROTULOS_PAGAMENTO,
@@ -38,46 +42,67 @@ function Opcoes<T extends string | number>({
   );
 }
 
-export default function FormCliente({ sugestoes }: { sugestoes: string[] }) {
+// Sem `cliente` cadastra; com `cliente` edita todos os campos.
+export default function FormCliente({ sugestoes, cliente }: { sugestoes: string[]; cliente?: Cliente }) {
   const router = useRouter();
-  const [nome, setNome] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
-  const [finalidade, setFinalidade] = useState("venda");
-  const [tipos, setTipos] = useState<string[]>([]);
-  const [valorMin, setValorMin] = useState("");
-  const [valorMax, setValorMax] = useState("");
-  const [pagamento, setPagamento] = useState("indefinido");
-  const [financiamento, setFinanciamento] = useState("indiferente");
-  const [quartos, setQuartos] = useState(0);
-  const [vagas, setVagas] = useState(0);
-  const [temperatura, setTemperatura] = useState("morno");
-  const [observacoes, setObservacoes] = useState("");
+  const [nome, setNome] = useState(cliente?.nome ?? "");
+  const [whatsapp, setWhatsapp] = useState(cliente?.whatsapp ?? "");
+  const [finalidade, setFinalidade] = useState<string>(cliente?.finalidade ?? "venda");
+  const [tipos, setTipos] = useState<string[]>(cliente?.interesseTipos ?? []);
+  const [novoTipo, setNovoTipo] = useState("");
+  const [valorMin, setValorMin] = useState(numeroParaCampo(cliente?.valorMin));
+  const [valorMax, setValorMax] = useState(numeroParaCampo(cliente?.valorMax));
+  const [pagamento, setPagamento] = useState<string>(cliente?.formaPagamento ?? "indefinido");
+  const [financiamento, setFinanciamento] = useState<string>(cliente?.financiamento ?? "indiferente");
+  const [quartos, setQuartos] = useState<number>(cliente?.quartosMin ?? 0);
+  const [vagas, setVagas] = useState<number>(cliente?.vagasMin ?? 0);
+  const [temperatura, setTemperatura] = useState<string>(cliente?.temperatura ?? "morno");
+  const [observacoes, setObservacoes] = useState(cliente?.observacoes ?? "");
   const [salvando, setSalvando] = useState(false);
   const [resultado, setResultado] = useState<ResultadoSalvar | null>(null);
+
+  const dados = {
+    nome,
+    whatsapp,
+    finalidade,
+    interesse_tipos: tipos,
+    valor_min: lerNumero(valorMin),
+    valor_max: lerNumero(valorMax),
+    forma_pagamento: pagamento,
+    financiamento,
+    quartos_min: quartos,
+    vagas_min: vagas,
+    temperatura,
+    observacoes,
+  };
+  const [salvo, setSalvo] = useState(() => JSON.stringify(dados));
+  const sair = useAvisoSaida(cliente !== undefined && JSON.stringify(dados) !== salvo);
+
+  // Sugestões mais os tipos já marcados no cliente.
+  const mesmo = (a: string, b: string) => chaveNormalizada(a) === chaveNormalizada(b);
+  const opcoesTipo = [...sugestoes, ...tipos.filter((t) => !sugestoes.some((s) => mesmo(s, t)))];
+
+  function adicionarTipo() {
+    const tipo = capitalizarPalavras(novoTipo);
+    if (!tipo) return;
+    if (!tipos.some((t) => mesmo(t, tipo))) {
+      setTipos([...tipos, opcoesTipo.find((o) => mesmo(o, tipo)) ?? tipo]);
+    }
+    setNovoTipo("");
+  }
 
   async function salvar(confirmar: boolean) {
     setSalvando(true);
     setResultado(null);
     try {
-      const resposta = await salvarCliente(
-        {
-          nome,
-          whatsapp,
-          finalidade,
-          interesse_tipos: tipos,
-          valor_min: lerNumero(valorMin),
-          valor_max: lerNumero(valorMax),
-          forma_pagamento: pagamento,
-          financiamento,
-          quartos_min: quartos,
-          vagas_min: vagas,
-          temperatura,
-          observacoes,
-        },
-        confirmar
-      );
+      const resposta = cliente
+        ? await editarCliente(cliente.id, dados, confirmar)
+        : await salvarCliente(dados, confirmar);
       if (resposta.ok) {
-        router.replace(`/corretor/clientes/${resposta.id}`);
+        const destino = `/corretor/clientes/${resposta.id}`;
+        if (!cliente) return router.replace(destino);
+        setSalvo(JSON.stringify(dados));
+        sair(destino);
         return;
       }
       setResultado(resposta);
@@ -91,6 +116,17 @@ export default function FormCliente({ sugestoes }: { sugestoes: string[] }) {
     evento.preventDefault();
     salvar(false);
   }
+
+  const alerta =
+    resultado && "duplicados" in resultado ? (
+      <AlertaDuplicado
+        titulo={cliente ? "Já existe outro cliente com este WhatsApp." : "Já existe cliente com este WhatsApp."}
+        base="/corretor/clientes"
+        itens={resultado.duplicados}
+        ocupado={salvando}
+        aoConfirmar={() => salvar(true)}
+      />
+    ) : undefined;
 
   return (
     // Alterar um campo descarta o alerta: a checagem de duplicado roda de novo.
@@ -111,20 +147,38 @@ export default function FormCliente({ sugestoes }: { sugestoes: string[] }) {
       <fieldset>
         <legend className="mb-1 text-sm font-medium text-navy-700">Interesse</legend>
         <div className="flex flex-wrap gap-2">
-          {sugestoes.map((tipo) => {
-            const ativo = tipos.includes(tipo);
+          {opcoesTipo.map((tipo) => {
+            const ativo = tipos.some((t) => mesmo(t, tipo));
             return (
               <button
                 key={tipo}
                 type="button"
                 aria-pressed={ativo}
-                onClick={() => setTipos(ativo ? tipos.filter((t) => t !== tipo) : [...tipos, tipo])}
+                onClick={() => setTipos(ativo ? tipos.filter((t) => !mesmo(t, tipo)) : [...tipos, tipo])}
                 className={chip(ativo)}
               >
                 {tipo}
               </button>
             );
           })}
+        </div>
+        <div className="mt-2 flex gap-2">
+          <input
+            value={novoTipo}
+            maxLength={60}
+            onChange={(e) => setNovoTipo(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              adicionarTipo();
+            }}
+            placeholder="Outro tipo"
+            aria-label="Outro tipo de imóvel"
+            className={campo}
+          />
+          <button type="button" onClick={adicionarTipo} className={`${botaoClaro} !w-auto shrink-0`}>
+            Adicionar
+          </button>
         </div>
       </fieldset>
 
@@ -158,21 +212,23 @@ export default function FormCliente({ sugestoes }: { sugestoes: string[] }) {
         <textarea rows={4} maxLength={5000} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={campo} />
       </Campo>
 
-      {resultado && "erro" in resultado && (
-        <p role="alert" className="text-sm text-red-600">{resultado.erro}</p>
-      )}
-      {resultado && "duplicados" in resultado ? (
-        <AlertaDuplicado
-          titulo="Já existe cliente com este WhatsApp."
-          base="/corretor/clientes"
-          itens={resultado.duplicados}
-          ocupado={salvando}
-          aoConfirmar={() => salvar(true)}
+      {cliente ? (
+        <BarraSalvar
+          salvando={salvando}
+          erro={resultado && "erro" in resultado ? resultado.erro : undefined}
+          alerta={alerta}
         />
       ) : (
-        <button type="submit" disabled={salvando} className={botao}>
-          {salvando ? "Salvando..." : "Salvar cliente"}
-        </button>
+        <>
+          {resultado && "erro" in resultado && (
+            <p role="alert" className="text-sm text-red-600">{resultado.erro}</p>
+          )}
+          {alerta ?? (
+            <button type="submit" disabled={salvando} className={botao}>
+              {salvando ? "Salvando..." : "Salvar cliente"}
+            </button>
+          )}
+        </>
       )}
     </form>
   );

@@ -12,3 +12,8 @@ export function lerNumero(texto: string): number | null {
   const numero = Number(limpo);
   return Number.isFinite(numero) ? numero : null;
 }
+
+// Para preencher um campo: vírgula decimal, que lerNumero não confunde com
+// ponto de milhar.
+export const numeroParaCampo = (numero?: number) =>
+  numero == null ? "" : String(numero).replace(".", ",");

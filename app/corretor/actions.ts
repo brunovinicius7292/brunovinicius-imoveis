@@ -8,8 +8,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirCorretor } from "@/lib/corretor/sessao";
 import * as repositorio from "@/lib/corretor/repositorio";
-import { validarCliente, validarImovel, CAMPOS_IMOVEL, Linha } from "@/lib/corretor/validacao";
-import { encontrarImoveisDuplicados } from "@/lib/corretor/duplicados";
+import {
+  validarCliente,
+  validarImovel,
+  CAMPOS_CLIENTE,
+  CAMPOS_IMOVEL,
+  Linha,
+} from "@/lib/corretor/validacao";
+import { encontrarClientesDuplicados, encontrarImoveisDuplicados } from "@/lib/corretor/duplicados";
 import {
   atualizarImovel,
   duplicarImovel,
@@ -21,7 +27,15 @@ import {
   reordenarFotos,
   substituirFoto,
 } from "@/app/(admin)/admin/imoveis/actions";
-import { excluirCliente } from "@/app/(admin)/admin/clientes/actions";
+import {
+  alterarMomentoCliente,
+  atualizarCliente,
+  ClienteFormDados,
+  excluirCliente,
+} from "@/app/(admin)/admin/clientes/actions";
+import { ROTULOS_MOMENTO, ROTULOS_MOTIVO_ENCERRAMENTO } from "@/lib/utils/cliente";
+import { normalizarWhatsapp } from "@/lib/utils/whatsapp";
+import type { MomentoComercial, MotivoEncerramento } from "@/lib/types/cliente";
 import { compartilharSelecao } from "@/app/minha-selecao/actions";
 import { obterUrlSite } from "@/lib/utils/site";
 
@@ -60,6 +74,89 @@ export async function salvarCliente(dados: Linha, confirmar: boolean): Promise<R
     console.error("Erro ao salvar cliente (corretor):", (erro as Error).message);
     return { ok: false, erro: "Não foi possível salvar o cliente." };
   }
+}
+
+// Edição completa: valida aqui e grava pela mesma função do painel admin.
+export async function editarCliente(
+  id: string,
+  dados: Linha,
+  confirmar: boolean
+): Promise<ResultadoSalvar> {
+  const banco = await exigirCorretor();
+  if (!repositorio.ehUuid(id)) return { ok: false, erro: "Cliente inválido." };
+
+  const validacao = validarCliente(dados);
+  if (!validacao.ok) return { ok: false, erro: mensagem(validacao.erros) };
+  const linha = validacao.linha;
+  const faltando = CAMPOS_CLIENTE.filter((campo) => !(campo in linha));
+  if (faltando.length) return { ok: false, erro: `Formulário incompleto: ${faltando.join(", ")}.` };
+
+  try {
+    const atual = await repositorio.buscarCliente(banco, id);
+    if (!atual) return { ok: false, erro: "Cliente não encontrado." };
+
+    const whatsapp = String(linha.whatsapp);
+    const mudou = normalizarWhatsapp(whatsapp) !== normalizarWhatsapp(atual.whatsapp);
+    if (mudou && confirmar !== true) {
+      const existentes = encontrarClientesDuplicados(await repositorio.lerClientes(banco), whatsapp, id);
+      if (existentes.length) {
+        return {
+          ok: false,
+          duplicados: existentes.map((c) => ({
+            id: c.id,
+            titulo: c.nome,
+            detalhe: c.whatsapp,
+            criadoEm: c.criadoEm,
+          })),
+        };
+      }
+    }
+
+    const resultado = await atualizarCliente(id, {
+      nome: linha.nome,
+      whatsapp,
+      finalidade: linha.finalidade,
+      interesseTipos: linha.interesse_tipos,
+      valorMin: linha.valor_min,
+      valorMax: linha.valor_max,
+      formaPagamento: linha.forma_pagamento,
+      quartosMin: linha.quartos_min,
+      vagasMin: linha.vagas_min,
+      financiamento: linha.financiamento,
+      temperatura: linha.temperatura,
+      observacoes: linha.observacoes ?? "",
+    } as ClienteFormDados);
+    if (!resultado.sucesso) throw new Error(resultado.erro);
+  } catch (erro) {
+    console.error("Erro ao editar cliente (corretor):", (erro as Error).message);
+    return { ok: false, erro: "Não foi possível salvar o cliente." };
+  }
+  revalidatePath("/corretor/clientes");
+  revalidatePath(`/corretor/clientes/${id}`);
+  return { ok: true, id };
+}
+
+// Momento comercial: a ação do painel admin exige o motivo do encerramento e
+// registra a atividade no histórico.
+export async function alterarMomento(
+  id: string,
+  momento: MomentoComercial,
+  motivo?: MotivoEncerramento
+): Promise<{ ok: true } | { ok: false; erro: string }> {
+  await exigirCorretor();
+  if (
+    !repositorio.ehUuid(id) ||
+    !Object.prototype.hasOwnProperty.call(ROTULOS_MOMENTO, momento) ||
+    (motivo !== undefined && !Object.prototype.hasOwnProperty.call(ROTULOS_MOTIVO_ENCERRAMENTO, motivo))
+  ) {
+    return { ok: false, erro: "Dados inválidos." };
+  }
+
+  const resultado = await alterarMomentoCliente(id, momento, motivo);
+  if (!resultado.sucesso) return { ok: false, erro: resultado.erro ?? "Não foi possível alterar." };
+  revalidatePath("/corretor/clientes");
+  revalidatePath(`/corretor/clientes/${id}`);
+  return { ok: true };
 }
 
 export async function salvarImovel(dados: Linha, confirmar: boolean): Promise<ResultadoSalvar> {

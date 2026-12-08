@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import BotaoCopiar from "@/components/corretor/BotaoCopiar";
 import ConfirmarExclusao from "@/components/corretor/ConfirmarExclusao";
+import LinkEditar from "@/components/corretor/LinkEditar";
+import MomentoCliente from "@/components/corretor/MomentoCliente";
 import { excluirClienteDoApp } from "@/app/corretor/actions";
 import { UsarClienteNoEnvio } from "@/components/corretor/BarraSelecao";
 import { CartaoImovel } from "@/components/corretor/Cartoes";
@@ -14,7 +16,8 @@ import { ROTULOS_CLASSIFICACAO } from "@/lib/matching/compatibilidade";
 import {
   formatarMinimo,
   ROTULOS_FINALIDADE_CLIENTE,
-  ROTULOS_MOMENTO,
+  ROTULOS_FINANCIAMENTO,
+  ROTULOS_PAGAMENTO,
   ROTULOS_TEMPERATURA,
 } from "@/lib/utils/cliente";
 import { formatarDataHora } from "@/lib/utils/data";
@@ -31,10 +34,12 @@ export default async function FichaCliente({ params }: { params: { id: string } 
     ["Finalidade", ROTULOS_FINALIDADE_CLIENTE[cliente.finalidade]],
     ["Quartos (mín.)", formatarMinimo(cliente.quartosMin)],
     ["Vagas (mín.)", formatarMinimo(cliente.vagasMin)],
+    ["Valor mínimo", cliente.valorMin != null ? formatarMoeda(cliente.valorMin) : "—"],
     ["Valor máximo", cliente.valorMax != null ? formatarMoeda(cliente.valorMax) : "—"],
+    ["Pagamento", ROTULOS_PAGAMENTO[cliente.formaPagamento]],
+    ["Financiamento", ROTULOS_FINANCIAMENTO[cliente.financiamento]],
     ["Interesse", cliente.interesseTipos.join(", ") || "Qualquer tipo"],
     ["Temperatura", ROTULOS_TEMPERATURA[cliente.temperatura]],
-    ["Momento", ROTULOS_MOMENTO[cliente.momento]],
   ];
 
   return (
@@ -50,6 +55,14 @@ export default async function FichaCliente({ params }: { params: { id: string } 
         Abrir conversa
       </a>
       <BotaoCopiar texto={normalizarWhatsapp(cliente.whatsapp)} rotulo="Copiar WhatsApp" />
+      <LinkEditar href={`/corretor/clientes/${cliente.id}/editar`} className={botaoClaro}>
+        Editar dados
+      </LinkEditar>
+      <MomentoCliente
+        id={cliente.id}
+        momento={cliente.momento}
+        motivo={cliente.motivoEncerramento}
+      />
 
       <dl className={`${cartao} grid grid-cols-2 gap-3`}>
         {criterios.map(([rotulo, valor]) => (
