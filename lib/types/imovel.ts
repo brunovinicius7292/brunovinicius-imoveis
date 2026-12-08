@@ -31,4 +31,5 @@ export interface Imovel {
   publicado?: boolean;
   status: StatusImovel;
   slug: string;
+  criadoEm?: string; // preenchido nas consultas do painel, do corretor e da API
 }

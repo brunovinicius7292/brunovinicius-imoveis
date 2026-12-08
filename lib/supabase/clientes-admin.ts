@@ -11,8 +11,11 @@ import {
   VagasMin,
 } from "@/lib/types/cliente";
 import { capitalizarPalavras, chaveNormalizada } from "@/lib/utils/texto";
+import { buscarTodas } from "@/lib/supabase/paginado";
 
-function mapRowParaCliente(row: any): Cliente {
+type ClienteSupabase = ReturnType<typeof createSupabaseServerClient>;
+
+export function mapRowParaCliente(row: any): Cliente {
   return {
     id: row.id,
     nome: row.nome,
@@ -44,28 +47,43 @@ const ORDEM_TEMPERATURA: Record<Temperatura, number> = {
 // Todos os clientes cadastrados, para a tabela do painel — ordenados pela
 // temperatura (quente > morno > frio) e, dentro de cada uma, pelo mais
 // recente primeiro, para que o cliente mais urgente sempre apareça no topo.
-export async function getClientesAdmin(): Promise<Cliente[]> {
-  const supabase = createSupabaseServerClient();
+// Todos os clientes, do mais recente para o mais antigo. Lança em caso de
+// falha, para a API e a checagem de duplicados não tratarem erro como "vazio".
+export async function lerClientes(supabase: ClienteSupabase): Promise<Cliente[]> {
+  const { data, error } = await buscarTodas((inicio, fim) =>
+    supabase
+      .from("clientes")
+      .select("*")
+      .order("criado_em", { ascending: false })
+      .order("id")
+      .range(inicio, fim)
+  );
 
-  const { data, error } = await supabase
-    .from("clientes")
-    .select("*")
-    .order("criado_em", { ascending: false });
+  if (error) throw new Error(error.message);
 
-  if (error) {
-    console.error("Erro ao buscar clientes (admin):", error.message);
+  return data.map(mapRowParaCliente);
+}
+
+// `supabase` opcional: o painel usa a sessão do corretor.
+export async function getClientesAdmin(
+  supabase: ClienteSupabase = createSupabaseServerClient()
+): Promise<Cliente[]> {
+  try {
+    const clientes = await lerClientes(supabase);
+    return clientes.sort(
+      (a, b) => ORDEM_TEMPERATURA[a.temperatura] - ORDEM_TEMPERATURA[b.temperatura]
+    );
+  } catch (erro) {
+    console.error("Erro ao buscar clientes (admin):", (erro as Error).message);
     return [];
   }
-
-  const clientes = (data ?? []).map(mapRowParaCliente);
-  return clientes.sort(
-    (a, b) => ORDEM_TEMPERATURA[a.temperatura] - ORDEM_TEMPERATURA[b.temperatura]
-  );
 }
 
 // Um cliente pelo id, para a tela de edição do painel.
-export async function getClientePorId(id: string): Promise<Cliente | null> {
-  const supabase = createSupabaseServerClient();
+export async function getClientePorId(
+  id: string,
+  supabase: ClienteSupabase = createSupabaseServerClient()
+): Promise<Cliente | null> {
 
   const { data, error } = await supabase
     .from("clientes")
@@ -86,8 +104,9 @@ export async function getClientePorId(id: string): Promise<Cliente | null> {
 // quanto os já usados em outros clientes, para que o corretor sempre veja os
 // tipos mais comuns primeiro. O cliente ainda pode digitar um tipo novo que
 // não esteja na lista.
-export async function getSugestoesInteresse(): Promise<string[]> {
-  const supabase = createSupabaseServerClient();
+export async function getSugestoesInteresse(
+  supabase: ClienteSupabase = createSupabaseServerClient()
+): Promise<string[]> {
 
   const [imoveisResp, clientesResp] = await Promise.all([
     supabase.from("imoveis").select("tipo"),

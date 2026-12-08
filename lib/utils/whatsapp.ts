@@ -22,15 +22,21 @@ export function formatarWhatsapp(valor: string): string {
   return valor;
 }
 
-// Monta o link wa.me a partir do número digitado, assumindo Brasil (55)
-// quando o número vier apenas com DDD (10 ou 11 dígitos).
-export function linkWhatsapp(valor: string, mensagem?: string): string {
-  let digitos = apenasNumeros(valor);
+// Só dígitos, sempre com o 55 quando for um número brasileiro com DDD (10 ou
+// 11 dígitos). É a forma usada para comparar, buscar e montar o link wa.me.
+export function normalizarWhatsapp(valor: string): string {
+  const digitos = apenasNumeros(valor).replace(/^0+/, "");
 
   if (digitos.length === 10 || digitos.length === 11) {
-    digitos = `55${digitos}`;
+    return `55${digitos}`;
   }
+  return digitos;
+}
 
+// Monta o link wa.me a partir do número digitado, assumindo Brasil (55)
+// quando o número vier apenas com DDD.
+export function linkWhatsapp(valor: string, mensagem?: string): string {
+  const digitos = normalizarWhatsapp(valor);
   const query = mensagem ? `?text=${encodeURIComponent(mensagem)}` : "";
   return `https://wa.me/${digitos}${query}`;
 }

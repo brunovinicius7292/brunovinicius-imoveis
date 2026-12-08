@@ -3,6 +3,7 @@ import { Imovel } from "@/lib/types/imovel";
 import { capitalizarPalavras, chaveNormalizada } from "@/lib/utils/texto";
 import { obterUrlPublicaFoto } from "@/lib/supabase/storage";
 import { ordenarFotosPorOrdem } from "@/lib/utils/fotos";
+import { buscarTodas } from "@/lib/supabase/paginado";
 
 type ClienteSupabase = ReturnType<typeof createSupabaseServerClient>;
 
@@ -35,43 +36,66 @@ function mapRowParaImovelAdmin(row: any, supabase: ClienteSupabase): Imovel {
     publicado: row.publicado,
     status: row.status,
     slug: row.slug,
+    criadoEm: row.criado_em,
   };
 }
 
 // Todos os imóveis, para a tabela do painel (sem filtro de status/destaque —
 // isso é o que diferencia da busca usada no site público).
-export async function getImoveisAdmin(): Promise<Imovel[]> {
-  const supabase = createSupabaseServerClient();
+// Todos os imóveis, do mais recente para o mais antigo. Lança em caso de falha.
+export async function lerImoveis(supabase: ClienteSupabase): Promise<Imovel[]> {
+  const { data, error } = await buscarTodas((inicio, fim) =>
+    supabase
+      .from("imoveis")
+      .select("*, imovel_fotos(url, ordem)")
+      .order("criado_em", { ascending: false })
+      .order("id")
+      .range(inicio, fim)
+  );
 
-  const { data, error } = await supabase
-    .from("imoveis")
-    .select("*, imovel_fotos(url, ordem)")
-    .order("criado_em", { ascending: false });
+  if (error) throw new Error(error.message);
 
-  if (error) {
-    console.error("Erro ao buscar imóveis (admin):", error.message);
-    return [];
-  }
-
-  return (data ?? []).map((row: any) => mapRowParaImovelAdmin(row, supabase));
+  return data.map((row: any) => mapRowParaImovelAdmin(row, supabase));
 }
 
-// Um imóvel pelo id, para a tela de edição do painel.
-export async function getImovelPorId(id: string): Promise<Imovel | null> {
-  const supabase = createSupabaseServerClient();
+export async function getImoveisAdmin(
+  supabase: ClienteSupabase = createSupabaseServerClient()
+): Promise<Imovel[]> {
+  try {
+    return await lerImoveis(supabase);
+  } catch (erro) {
+    console.error("Erro ao buscar imóveis (admin):", (erro as Error).message);
+    return [];
+  }
+}
 
+// Um imóvel pelo id. Lança em caso de falha; null quando não existe.
+export async function lerImovelPorId(
+  id: string,
+  supabase: ClienteSupabase
+): Promise<Imovel | null> {
   const { data, error } = await supabase
     .from("imoveis")
     .select("*, imovel_fotos(url, ordem)")
     .eq("id", id)
     .maybeSingle();
 
-  if (error) {
-    console.error("Erro ao buscar imóvel pelo id:", error.message);
-    return null;
-  }
+  if (error) throw new Error(error.message);
 
   return data ? mapRowParaImovelAdmin(data, supabase) : null;
+}
+
+// Um imóvel pelo id, para a tela de edição do painel.
+export async function getImovelPorId(
+  id: string,
+  supabase: ClienteSupabase = createSupabaseServerClient()
+): Promise<Imovel | null> {
+  try {
+    return await lerImovelPorId(id, supabase);
+  } catch (erro) {
+    console.error("Erro ao buscar imóvel pelo id:", (erro as Error).message);
+    return null;
+  }
 }
 
 export interface FotoImovel {
@@ -139,8 +163,9 @@ function listaUnica(valores: (string | null | undefined)[]): string[] {
 // já cadastrados (sem filtro de status/publicado, diferente das versões
 // usadas no site público), já que o admin deve poder reaproveitar qualquer
 // valor já usado. O campo continua sendo texto livre; isto é só sugestão.
-export async function getSugestoesFormulario(): Promise<SugestoesFormulario> {
-  const supabase = createSupabaseServerClient();
+export async function getSugestoesFormulario(
+  supabase: ClienteSupabase = createSupabaseServerClient()
+): Promise<SugestoesFormulario> {
 
   const { data, error } = await supabase.from("imoveis").select("tipo, cidade, bairro");
 

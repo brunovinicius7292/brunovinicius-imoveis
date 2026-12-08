@@ -11,8 +11,8 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
   private filtros: [string, any][] = [];
   private operacao: "select" | "insert" | "update" | "delete" = "select";
   private payload: any;
-  private colunaOrdem?: string;
-  private ordemAscendente = true;
+  private ordens: [string, boolean][] = [];
+  private intervalo?: [number, number];
   private limiteN?: number;
   private modoUnico: "single" | "maybeSingle" | null = null;
 
@@ -55,8 +55,11 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
     return this;
   }
   order(coluna: string, opcoes?: { ascending?: boolean }) {
-    this.colunaOrdem = coluna;
-    this.ordemAscendente = opcoes?.ascending ?? true;
+    this.ordens.push([coluna, opcoes?.ascending ?? true]);
+    return this;
+  }
+  range(inicio: number, fim: number) {
+    this.intervalo = [inicio, fim];
     return this;
   }
   limit(n: number) {
@@ -82,12 +85,19 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
     if (this.operacao === "select") {
       let linhas = this.aplicarFiltros(this.tabela);
 
-      if (this.colunaOrdem) {
-        const coluna = this.colunaOrdem;
+      if (this.ordens.length) {
         linhas = [...linhas].sort((a, b) => {
-          const diferenca = (a[coluna] ?? 0) - (b[coluna] ?? 0);
-          return this.ordemAscendente ? diferenca : -diferenca;
+          for (const [coluna, ascendente] of this.ordens) {
+            const x = a[coluna] ?? 0;
+            const y = b[coluna] ?? 0;
+            if (x === y) continue;
+            return (x > y ? 1 : -1) * (ascendente ? 1 : -1);
+          }
+          return 0;
         });
+      }
+      if (this.intervalo) {
+        linhas = linhas.slice(this.intervalo[0], this.intervalo[1] + 1);
       }
       if (this.limiteN != null) {
         linhas = linhas.slice(0, this.limiteN);

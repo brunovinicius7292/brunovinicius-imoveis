@@ -3,7 +3,7 @@
 // compatíveis") quanto na edição do imóvel ("Clientes compatíveis").
 //
 // Regras de negócio (não repetir/alterar sem revisar a tarefa original):
-//   - Só imóveis com status "disponivel" entram no radar.
+//   - Só imóveis publicados e com status "disponivel" entram no radar.
 //   - Clientes com momento "fechado" ou "encerrado_sem_negocio" não entram
 //     no radar automático (não recebem novas sugestões nem aparecem como
 //     "cliente compatível" na edição de um imóvel) — relações manuais
@@ -58,6 +58,7 @@ export function avaliarCompatibilidade(
   cliente: Cliente,
   imovel: Imovel
 ): ResultadoCompatibilidade {
+  if (imovel.publicado !== true) return RESULTADO_INCOMPATIVEL;
   if (imovel.status !== "disponivel") return RESULTADO_INCOMPATIVEL;
   if (MOMENTOS_FORA_DO_RADAR.has(cliente.momento)) return RESULTADO_INCOMPATIVEL;
 
@@ -153,4 +154,61 @@ export function ordenarPorClassificacao<T extends { classificacao: Classificacao
   itens: T[]
 ): T[] {
   return [...itens].sort((a, b) => compararClassificacao(a.classificacao, b.classificacao));
+}
+
+// Motivo curto de uma sugestão, ex.: "2 quartos, 1 vaga, dentro do orçamento".
+// Só faz sentido para um par já aprovado por avaliarCompatibilidade.
+export function resumirMotivo(cliente: Cliente, imovel: Imovel): string {
+  return [
+    plural(imovel.quartos, "quarto", "quartos"),
+    plural(imovel.vagas, "vaga", "vagas"),
+    cliente.valorMax != null ? "dentro do orçamento" : "sem teto de valor definido",
+    cliente.financiamento === "precisa_aceita" ? "aceita financiamento" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+export interface Sugestao<T> {
+  item: T;
+  classificacao: Classificacao;
+  motivo: string;
+}
+
+function sugerir<T>(
+  itens: T[],
+  par: (item: T) => [Cliente, Imovel]
+): Sugestao<T>[] {
+  const sugestoes = itens.flatMap((item) => {
+    const [cliente, imovel] = par(item);
+    const resultado = avaliarCompatibilidade(cliente, imovel);
+    return resultado.compativel
+      ? [{ item, classificacao: resultado.classificacao, motivo: resumirMotivo(cliente, imovel) }]
+      : [];
+  });
+  return ordenarPorClassificacao(sugestoes);
+}
+
+// Sugestões nos dois sentidos, usadas pela área do corretor e pela API.
+// `ocultos` são os ids marcados como "ocultar para este cliente".
+export function sugerirImoveis(
+  cliente: Cliente,
+  imoveis: Imovel[],
+  ocultos: ReadonlySet<string> = new Set()
+): Sugestao<Imovel>[] {
+  return sugerir(
+    imoveis.filter((imovel) => !ocultos.has(imovel.id)),
+    (imovel) => [cliente, imovel]
+  );
+}
+
+export function sugerirClientes(
+  imovel: Imovel,
+  clientes: Cliente[],
+  ocultos: ReadonlySet<string> = new Set()
+): Sugestao<Cliente>[] {
+  return sugerir(
+    clientes.filter((cliente) => !ocultos.has(cliente.id)),
+    (cliente) => [cliente, imovel]
+  );
 }

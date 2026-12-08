@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Finalidade } from "@/lib/types/imovel";
+import { gerarSlug } from "@/lib/utils/slug";
 
 export interface ImovelFormDados {
   codigo: string;
@@ -38,17 +39,6 @@ export interface ResultadoFotos {
   sucesso: boolean;
   erro?: string;
   fotos?: { id: string; url: string }[];
-}
-
-function gerarSlug(titulo: string, codigo: string) {
-  const base = `${titulo}-${codigo || ""}`
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-+|-+$)/g, "");
-
-  return `${base || "imovel"}-${Date.now().toString(36)}`;
 }
 
 // Formatos aceitos pelo WhatsApp/navegadores para fotos de im\u00f3vel e o
