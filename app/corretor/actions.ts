@@ -9,6 +9,8 @@ import { exigirCorretor } from "@/lib/corretor/sessao";
 import * as repositorio from "@/lib/corretor/repositorio";
 import { validarCliente, validarImovel, Linha } from "@/lib/corretor/validacao";
 import { enviarFotos } from "@/app/(admin)/admin/imoveis/actions";
+import { compartilharSelecao } from "@/app/minha-selecao/actions";
+import { obterUrlSite } from "@/lib/utils/site";
 
 export type ResultadoSalvar =
   | { ok: true; id: string }
@@ -117,4 +119,41 @@ export async function definirPublicado(id: string, publicado: boolean) {
   revalidatePath("/admin/imoveis");
   revalidatePath(`/corretor/imoveis/${id}`);
   return { ok: true };
+}
+
+// Só id, nome e WhatsApp, e só quando o corretor abre a escolha de cliente.
+export async function listarClientesParaEnvio() {
+  const banco = await exigirCorretor();
+  const clientes = await repositorio.lerClientes(banco);
+  return clientes.map(({ id, nome, whatsapp }) => ({ id, nome, whatsapp }));
+}
+
+// Link único da seleção: mesma tabela, função, código e página pública do
+// site (compartilharSelecao). Recebe somente ids de imóveis; nada sobre o
+// cliente chega ao servidor nem é gravado junto da seleção.
+export async function criarLinkSelecao(
+  imovelIds: string[]
+): Promise<{ ok: true; url: string; quantidade: number } | { ok: false; erro: string }> {
+  const banco = await exigirCorretor();
+
+  const ids = Array.isArray(imovelIds) ? [...new Set(imovelIds)].filter(
+    (id) => typeof id === "string" && repositorio.ehUuid(id)
+  ) : [];
+  if (!ids.length) return { ok: false, erro: "A seleção está vazia." };
+
+  const { data, error } = await banco.from("imoveis").select("id").in("id", ids).eq("publicado", true);
+  if (error) {
+    console.error("Erro ao conferir seleção (corretor):", error.message);
+    return { ok: false, erro: "Não foi possível conferir os imóveis." };
+  }
+  const publicados = new Set((data ?? []).map((linha) => linha.id as string));
+  const validos = ids.filter((id) => publicados.has(id));
+  if (!validos.length) return { ok: false, erro: "Nenhum imóvel selecionado está publicado." };
+
+  const resultado = await compartilharSelecao(validos);
+  if (!resultado.sucesso || !resultado.codigo) {
+    console.error("Erro ao criar seleção (corretor):", resultado.erro);
+    return { ok: false, erro: resultado.erro ?? "Não foi possível gerar o link." };
+  }
+  return { ok: true, url: `${obterUrlSite()}/selecao/${resultado.codigo}`, quantidade: validos.length };
 }

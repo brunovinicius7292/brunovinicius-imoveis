@@ -21,9 +21,9 @@ interface SelecaoContextValor {
 
 const SelecaoContext = createContext<SelecaoContextValor | null>(null);
 
-function lerDoLocalStorage(): string[] {
+function lerDoLocalStorage(chave: string): string[] {
   try {
-    const bruto = window.localStorage.getItem(CHAVE_ARMAZENAMENTO);
+    const bruto = window.localStorage.getItem(chave);
     const valores = bruto ? JSON.parse(bruto) : [];
     return Array.isArray(valores)
       ? valores.filter((valor): valor is string => typeof valor === "string")
@@ -33,26 +33,31 @@ function lerDoLocalStorage(): string[] {
   }
 }
 
-export function SelecaoProvider({ children }: { children: React.ReactNode }) {
+// `chave`: a área do corretor usa uma lista separada da "Minha seleção" do
+// site. Em ambos os casos só os ids dos imóveis são guardados.
+export function SelecaoProvider({
+  children,
+  chave = CHAVE_ARMAZENAMENTO,
+}: {
+  children: React.ReactNode;
+  chave?: string;
+}) {
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [carregado, setCarregado] = useState(false);
 
   // localStorage não existe no servidor — só lê depois de montar no cliente,
   // para o primeiro render do cliente bater com o HTML vindo do SSR.
   useEffect(() => {
-    setSelecionados(lerDoLocalStorage());
+    setSelecionados(lerDoLocalStorage(chave));
     setCarregado(true);
-  }, []);
+  }, [chave]);
 
   // Só persiste depois da leitura inicial, senão sobrescreveria o
   // localStorage com [] antes de carregar o que já estava salvo.
   useEffect(() => {
     if (!carregado) return;
-    window.localStorage.setItem(
-      CHAVE_ARMAZENAMENTO,
-      JSON.stringify(selecionados)
-    );
-  }, [selecionados, carregado]);
+    window.localStorage.setItem(chave, JSON.stringify(selecionados));
+  }, [selecionados, carregado, chave]);
 
   const estaSelecionado = useCallback(
     (id: string) => selecionados.includes(id),

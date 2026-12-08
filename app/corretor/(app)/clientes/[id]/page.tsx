@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import BotaoCopiar from "@/components/corretor/BotaoCopiar";
+import { UsarClienteNoEnvio } from "@/components/corretor/BarraSelecao";
 import { CartaoImovel } from "@/components/corretor/Cartoes";
 import { resumirImovel } from "@/components/corretor/resumos";
 import { botao, cartao } from "@/components/corretor/estilos";
@@ -34,6 +35,7 @@ export default async function FichaCliente({ params }: { params: { id: string } 
 
   return (
     <div className="flex flex-col gap-4">
+      <UsarClienteNoEnvio id={cliente.id} nome={cliente.nome} whatsapp={cliente.whatsapp} />
       <div>
         <h1 className="font-display text-2xl font-semibold">{cliente.nome}</h1>
         <p className="text-base text-navy-600">{formatarWhatsapp(cliente.whatsapp)}</p>

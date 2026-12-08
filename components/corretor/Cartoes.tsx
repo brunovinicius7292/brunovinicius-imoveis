@@ -1,5 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
+import BotaoSelecionar from "@/components/corretor/BotaoSelecionar";
+import Miniatura from "@/components/corretor/Miniatura";
 import { cartao } from "@/components/corretor/estilos";
 import { formatarDataHora } from "@/lib/utils/data";
 import { formatarMoeda, ROTULOS_FINALIDADE } from "@/lib/utils/preco";
@@ -25,6 +26,7 @@ export interface ImovelResumo {
   vagas: number;
   publicado?: boolean;
   fotoCapaUrl: string;
+  videoYoutubeUrl?: string;
   criadoEm?: string;
 }
 
@@ -43,12 +45,15 @@ export function CartaoCliente({ cliente, extra }: { cliente: ClienteResumo; extr
 
 export function CartaoImovel({ imovel, extra }: { imovel: ImovelResumo; extra?: string }) {
   return (
-    <Link href={`/corretor/imoveis/${imovel.id}`} className={`${cartao} flex gap-3 active:bg-navy-50`}>
-      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-navy-50">
-        {imovel.fotoCapaUrl && (
-          <Image src={imovel.fotoCapaUrl} alt="" fill sizes="80px" className="object-cover" />
-        )}
-      </div>
+    <div className={`${cartao} flex flex-col gap-3`}>
+    <Link href={`/corretor/imoveis/${imovel.id}`} className="flex gap-3 active:opacity-70">
+      <Miniatura
+        fotoCapaUrl={imovel.fotoCapaUrl}
+        videoYoutubeUrl={imovel.videoYoutubeUrl}
+        alt=""
+        className="h-20 w-20 shrink-0 rounded-lg"
+        largura={256}
+      />
       <div className="min-w-0">
         <p className="truncate text-base font-semibold text-navy-900">{imovel.titulo}</p>
         <p className="text-sm text-navy-600">
@@ -62,5 +67,7 @@ export function CartaoImovel({ imovel, extra }: { imovel: ImovelResumo; extra?: 
         <p className="text-xs text-navy-400">Cadastrado em {formatarDataHora(imovel.criadoEm)}</p>
       </div>
     </Link>
+    <BotaoSelecionar id={imovel.id} publicado={imovel.publicado === true} />
+    </div>
   );
 }

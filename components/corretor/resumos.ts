@@ -10,6 +10,6 @@ export function resumirCliente(c: Cliente): ClienteResumo {
 
 export function resumirImovel(i: Imovel): ImovelResumo {
   const { id, codigo, titulo, bairro, finalidade, preco, precoAluguel } = i;
-  const { quartos, vagas, publicado, fotoCapaUrl, criadoEm } = i;
-  return { id, codigo, titulo, bairro, finalidade, preco, precoAluguel, quartos, vagas, publicado, fotoCapaUrl, criadoEm };
+  const { quartos, vagas, publicado, fotoCapaUrl, videoYoutubeUrl, criadoEm } = i;
+  return { id, codigo, titulo, bairro, finalidade, preco, precoAluguel, quartos, vagas, publicado, fotoCapaUrl, videoYoutubeUrl, criadoEm };
 }
