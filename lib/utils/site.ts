@@ -7,8 +7,11 @@
 // a função retorna "" e os links/og:image viram "http://localhost:3000/...",
 // que o WhatsApp/Facebook não conseguem acessar — quebrando a prévia do link.
 export function obterUrlSite(): string {
-  const url =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://www.brunoviniciusimoveis.com.br";
+  const configurada = process.env.NEXT_PUBLIC_SITE_URL?.trim() ?? "";
+  // Valor vazio ou sem http(s) geraria link relativo na mensagem.
+  const url = /^https?:\/\//i.test(configurada)
+    ? configurada
+    : "https://www.brunoviniciusimoveis.com.br";
   return url.replace(/\/+$/, "");
 }
 
