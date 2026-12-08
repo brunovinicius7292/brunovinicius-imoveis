@@ -1,10 +1,12 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import BotaoCopiar from "@/components/corretor/BotaoCopiar";
 import { UsarClienteNoEnvio } from "@/components/corretor/BarraSelecao";
 import { CartaoImovel } from "@/components/corretor/Cartoes";
 import { resumirImovel } from "@/components/corretor/resumos";
-import { botao, cartao } from "@/components/corretor/estilos";
+import { botao, botaoClaro, cartao } from "@/components/corretor/estilos";
 import { exigirCorretor } from "@/lib/corretor/sessao";
+import { filtrosDoCliente, paraParametros } from "@/lib/corretor/filtros-imoveis";
 import { buscarCliente, ehUuid, imoveisCompativeis } from "@/lib/corretor/repositorio";
 import { ROTULOS_CLASSIFICACAO } from "@/lib/matching/compatibilidade";
 import {
@@ -62,6 +64,10 @@ export default async function FichaCliente({ params }: { params: { id: string } 
           <p className="whitespace-pre-wrap text-base">{cliente.observacoes}</p>
         </div>
       )}
+
+      <Link href={`/corretor/imoveis?${paraParametros(filtrosDoCliente(cliente))}`} className={botaoClaro}>
+        Buscar imóveis para este cliente
+      </Link>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-lg font-semibold">Imóveis compatíveis ({sugestoes.length})</h2>

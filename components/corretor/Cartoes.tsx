@@ -43,7 +43,20 @@ export function CartaoCliente({ cliente, extra }: { cliente: ClienteResumo; extr
   );
 }
 
-export function CartaoImovel({ imovel, extra }: { imovel: ImovelResumo; extra?: string }) {
+export function CartaoImovel({
+  imovel,
+  extra,
+  finalidadeContexto,
+}: {
+  imovel: ImovelResumo;
+  extra?: string;
+  finalidadeContexto?: "venda" | "aluguel"; // define qual preço aparece
+}) {
+  const preco =
+    finalidadeContexto === "aluguel" && imovel.finalidade === "venda_aluguel"
+      ? imovel.precoAluguel
+      : imovel.preco;
+
   return (
     <div className={`${cartao} flex flex-col gap-3`}>
     <Link href={`/corretor/imoveis/${imovel.id}`} className="flex gap-3 active:opacity-70">
@@ -57,7 +70,7 @@ export function CartaoImovel({ imovel, extra }: { imovel: ImovelResumo; extra?: 
       <div className="min-w-0">
         <p className="truncate text-base font-semibold text-navy-900">{imovel.titulo}</p>
         <p className="text-sm text-navy-600">
-          {formatarMoeda(imovel.preco)} · {imovel.bairro}
+          {preco != null ? formatarMoeda(preco) : "Aluguel sem valor"} · {imovel.bairro}
         </p>
         <p className="text-xs text-navy-500">
           {ROTULOS_FINALIDADE[imovel.finalidade]} · {imovel.quartos} qto · {imovel.vagas} vaga ·{" "}
