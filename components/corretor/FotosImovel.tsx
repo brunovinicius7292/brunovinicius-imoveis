@@ -87,7 +87,11 @@ export default function FotosImovel({
       const dados = new FormData();
       dados.set("imovelId", imovelId);
       dados.set("fotoId", foto.id);
-      dados.set("foto", await reduzirFoto(arquivo));
+      try {
+        dados.set("foto", await reduzirFoto(arquivo));
+      } catch {
+        return { ok: false, erro: "Não foi possível ler essa foto. Escolha outra." };
+      }
       return trocarArquivoFoto(dados);
     }, "Foto substituída.");
   }
