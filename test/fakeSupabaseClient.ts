@@ -258,6 +258,10 @@ function criarFuncoesStorage() {
     copy: vi.fn<[string, string], Promise<ResultadoStorage<{ path: string }>>>(
       async () => ({ data: { path: "" }, error: null })
     ),
+    // Listagem de uma pasta do bucket (metadados de formato e tamanho).
+    list: vi.fn<[string, any?], Promise<ResultadoStorage<{ name: string; metadata: Record<string, any> }[]>>>(
+      async () => ({ data: [], error: null })
+    ),
     getPublicUrl: vi.fn((caminho: string) => ({
       data: {
         publicUrl: `https://fake.supabase.co/storage/v1/object/public/imoveis/${caminho}`,
