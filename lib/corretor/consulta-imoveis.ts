@@ -103,6 +103,7 @@ function montarConsulta(
   if (fonte.finalidades) consulta = consulta.in("finalidade", fonte.finalidades);
   if (filtros.publicado === true) consulta = consulta.eq("publicado", true);
   if (filtros.publicado === false) consulta = consulta.not("publicado", "is", true);
+  if (filtros.portais) consulta = consulta.eq("anunciar_portais", true);
   if (filtros.bairro) {
     consulta = consulta.filter("bairro", "imatch", regexSemAcentos(filtros.bairro));
   }

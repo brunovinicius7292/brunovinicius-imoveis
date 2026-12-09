@@ -23,6 +23,7 @@ export interface FiltrosImovel {
   precoMin?: number;
   precoMax?: number;
   publicado?: boolean;
+  portais?: true; // só os marcados para anunciar nos portais (tela do corretor)
   ordem: OrdemImoveis;
 }
 
@@ -41,6 +42,8 @@ export const PARAMETROS_FILTRO = [
   "publicado",
   "ordem",
 ];
+// `portais` é lido por lerFiltros só para a tela /corretor/imoveis. Fica fora
+// de PARAMETROS_FILTRO de propósito: a API continua recusando esse parâmetro.
 
 const QUANTIDADE_MAXIMA = 100;
 const PRECO_MAXIMO = 1e12;
@@ -73,6 +76,7 @@ export function lerFiltros(ler: (nome: string) => string | undefined): {
 
   const finalidade = opcao("finalidade", ["venda", "aluguel"] as const, "use venda ou aluguel");
   const publicado = opcao("publicado", ["true", "false"] as const, "use true ou false");
+  const portais = opcao("portais", ["true"] as const, "use true");
   const ordem = opcao(
     "ordem",
     ORDENS.map((o) => o.valor),
@@ -104,6 +108,7 @@ export function lerFiltros(ler: (nome: string) => string | undefined): {
       precoMin,
       precoMax,
       publicado: publicado === undefined ? undefined : publicado === "true",
+      ...(portais && { portais: true as const }),
       ordem: ordem ?? "recentes",
     },
   };
@@ -120,6 +125,7 @@ export function paraParametros(filtros: FiltrosImovel): URLSearchParams {
     ["preco_min", filtros.precoMin],
     ["preco_max", filtros.precoMax],
     ["publicado", filtros.publicado],
+    ["portais", filtros.portais],
     ["ordem", filtros.ordem === "recentes" ? undefined : filtros.ordem],
   ];
   const parametros = new URLSearchParams();
@@ -140,6 +146,7 @@ export function contarFiltrosAtivos(filtros: FiltrosImovel): number {
     filtros.precoMin,
     filtros.precoMax,
     filtros.publicado,
+    filtros.portais,
   ].filter((valor) => valor !== undefined).length;
 }
 

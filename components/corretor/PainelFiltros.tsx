@@ -48,6 +48,7 @@ export default function PainelFiltros({
   const [precoMin, setPrecoMin] = useState(mascararReais(String(Math.round(filtros.precoMin ?? NaN))));
   const [precoMax, setPrecoMax] = useState(mascararReais(String(Math.round(filtros.precoMax ?? NaN))));
   const [publicado, setPublicado] = useState(inicial(filtros.publicado));
+  const [portais, setPortais] = useState(filtros.portais === true);
 
   const minimo = lerNumero(precoMin) ?? undefined;
   const maximo = lerNumero(precoMax) ?? undefined;
@@ -67,6 +68,7 @@ export default function PainelFiltros({
       precoMin: minimo,
       precoMax: maximo,
       publicado: publicado ? publicado === "true" : undefined,
+      ...(portais && { portais: true as const }),
     });
   }
 
@@ -133,6 +135,16 @@ export default function PainelFiltros({
             <option value="false">Não publicados</option>
           </select>
         </Campo>
+
+        <label className="flex min-h-[48px] items-center gap-3 text-base text-navy-800">
+          <input
+            type="checkbox"
+            checked={portais}
+            onChange={(e) => setPortais(e.target.checked)}
+            className="h-6 w-6 accent-navy-800"
+          />
+          Anunciados nos portais
+        </label>
 
         {faixaInvertida && (
           <p role="alert" className="text-sm text-red-600">
