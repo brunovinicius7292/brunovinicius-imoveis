@@ -19,6 +19,9 @@ export default async function InicioCorretor() {
         <Link href="/corretor/portais" className={`${botaoClaro} col-span-2 text-center`}>
           Portais (OLX, ZAP, Viva Real)
         </Link>
+        <Link href="/corretor/codigos" className={`${botaoClaro} col-span-2 text-center`}>
+          Renumerar códigos dos imóveis
+        </Link>
       </nav>
 
       <section className="flex flex-col gap-3">
