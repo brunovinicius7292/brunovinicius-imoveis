@@ -16,6 +16,9 @@ export default async function InicioCorretor() {
         <Link href="/corretor/imoveis" className={`${botao} min-h-[88px] text-center`}>Buscar imóvel</Link>
         <Link href="/corretor/imoveis/novo" className={`${botaoClaro} min-h-[88px] text-center`}>Cadastrar imóvel</Link>
         <Link href="/corretor/clientes/novo" className={`${botaoClaro} min-h-[88px] text-center`}>Cadastrar cliente</Link>
+        <Link href="/corretor/portais" className={`${botaoClaro} col-span-2 text-center`}>
+          Portais (OLX, ZAP, Viva Real)
+        </Link>
       </nav>
 
       <section className="flex flex-col gap-3">
@@ -28,7 +31,7 @@ export default async function InicioCorretor() {
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-lg font-semibold">Imóveis recentes</h2>
         {imoveis.slice(0, 5).map((i) => (
-          <CartaoImovel key={i.id} imovel={resumirImovel(i)} />
+          <CartaoImovel key={i.id} imovel={resumirImovel(i)} portais />
         ))}
       </section>
     </div>

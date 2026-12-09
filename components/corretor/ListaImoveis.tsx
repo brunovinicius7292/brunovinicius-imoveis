@@ -70,7 +70,7 @@ export default function ListaImoveis({
 
   const cartoes = (lista: ItemLista[]) =>
     lista.map(({ grupo, imovel }) => (
-      <CartaoImovel key={imovel.id} imovel={imovel} finalidadeContexto={grupo} />
+      <CartaoImovel key={imovel.id} imovel={imovel} finalidadeContexto={grupo} portais />
     ));
 
   // O agrupamento segue o resultado recebido, não o que ainda está carregando.

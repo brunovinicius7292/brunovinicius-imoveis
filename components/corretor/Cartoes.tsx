@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BotaoAnunciarPortais from "@/components/corretor/BotaoAnunciarPortais";
 import BotaoSelecionar from "@/components/corretor/BotaoSelecionar";
 import Miniatura from "@/components/corretor/Miniatura";
 import { cartao } from "@/components/corretor/estilos";
@@ -47,10 +48,12 @@ export function CartaoImovel({
   imovel,
   extra,
   finalidadeContexto,
+  portais = false,
 }: {
   imovel: ImovelResumo;
   extra?: string;
   finalidadeContexto?: "venda" | "aluguel"; // define qual preço aparece
+  portais?: boolean; // mostra "Anunciar nos portais" (busca e recentes)
 }) {
   const preco =
     finalidadeContexto === "aluguel" && imovel.finalidade === "venda_aluguel"
@@ -81,6 +84,14 @@ export function CartaoImovel({
       </div>
     </Link>
     <BotaoSelecionar id={imovel.id} publicado={imovel.publicado === true} />
+    {portais && (
+      <BotaoAnunciarPortais
+        id={imovel.id}
+        publicado={imovel.publicado === true}
+        temFoto={!!imovel.fotoCapaUrl}
+        compacto
+      />
+    )}
     </div>
   );
 }

@@ -32,4 +32,6 @@ export interface Imovel {
   status: StatusImovel;
   slug: string;
   criadoEm?: string; // preenchido nas consultas do painel, do corretor e da API
+  anunciarPortais?: boolean; // selecionado para o feed dos portais (painel e corretor)
+  cep?: string; // usado no feed dos portais
 }

@@ -197,6 +197,8 @@ export async function duplicarImovel(id: string): Promise<ResultadoAcaoImovel> {
       titulo: tituloCopia,
       codigo: null,
       publicado: false,
+      // A cópia não entra na seleção dos portais (nem ocupa uma das vagas).
+      ...("anunciar_portais" in restante && { anunciar_portais: false }),
       slug: gerarSlug(tituloCopia, ""),
     })
     .select("id")

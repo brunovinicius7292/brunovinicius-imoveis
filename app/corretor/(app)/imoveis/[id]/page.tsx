@@ -10,6 +10,7 @@ import LinkEditar from "@/components/corretor/LinkEditar";
 import Miniatura from "@/components/corretor/Miniatura";
 import Galeria from "@/components/public/Galeria";
 import InterruptorPublicado from "@/components/corretor/InterruptorPublicado";
+import PainelPortaisImovel from "@/components/corretor/PainelPortaisImovel";
 import VideoImovel from "@/components/corretor/VideoImovel";
 import { CartaoCliente } from "@/components/corretor/Cartoes";
 import { resumirCliente } from "@/components/corretor/resumos";
@@ -72,6 +73,7 @@ export default async function FichaImovel({ params }: { params: { id: string } }
       {!publicado && (
         <p className="text-sm text-amber-700">O link só abre para visitantes depois de publicar.</p>
       )}
+      <PainelPortaisImovel banco={banco} imovel={imovel} />
 
       <AdicionarFotos imovelId={imovel.id} />
       <LinkEditar href={`/corretor/imoveis/${imovel.id}/fotos`} className={botaoClaro}>

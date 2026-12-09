@@ -37,6 +37,9 @@ export function mapRowParaImovelAdmin(row: any, supabase: ClienteSupabase): Imov
     status: row.status,
     slug: row.slug,
     criadoEm: row.criado_em,
+    // Ausentes até a migração dos portais ser aplicada.
+    anunciarPortais: row.anunciar_portais === true,
+    cep: typeof row.cep === "string" ? row.cep : undefined,
   };
 }
 

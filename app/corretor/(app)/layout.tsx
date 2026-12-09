@@ -1,20 +1,30 @@
 import { Cabecalho } from "@/components/corretor/Navegacao";
 import BarraSelecao, { ClienteDaTelaProvider } from "@/components/corretor/BarraSelecao";
+import { PortaisProvider } from "@/components/corretor/PortaisProvider";
 import { SelecaoProvider } from "@/components/public/SelecaoProvider";
 import { exigirCorretor } from "@/lib/corretor/sessao";
+import { lerIdsSelecionados } from "@/lib/portais/dados";
 
 export default async function LayoutProtegido({ children }: { children: React.ReactNode }) {
-  await exigirCorretor();
+  const banco = await exigirCorretor();
+  // Seleção dos portais (só ids). Falha de leitura não derruba o app: os
+  // botões dos portais somem até a próxima carga.
+  const portais = await lerIdsSelecionados(banco).catch((erro) => {
+    console.error("Erro ao ler a seleção dos portais:", (erro as Error).message);
+    return null;
+  });
 
   return (
     <SelecaoProvider chave="bruno-vinicius-imoveis:selecao-corretor">
-      <ClienteDaTelaProvider>
-        <Cabecalho />
-        <main className="mx-auto max-w-xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4">
-          {children}
-        </main>
-        <BarraSelecao />
-      </ClienteDaTelaProvider>
+      <PortaisProvider selecionados={portais}>
+        <ClienteDaTelaProvider>
+          <Cabecalho />
+          <main className="mx-auto max-w-xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4">
+            {children}
+          </main>
+          <BarraSelecao />
+        </ClienteDaTelaProvider>
+      </PortaisProvider>
     </SelecaoProvider>
   );
 }
