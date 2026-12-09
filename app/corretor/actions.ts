@@ -167,6 +167,9 @@ export async function salvarImovel(dados: Linha, confirmar: boolean): Promise<Re
   try {
     const resultado = await repositorio.criarImovel(banco, validacao.linha, confirmar === true);
     if (resultado.tipo === "sem_cidade") return { ok: false, erro: "Informe a cidade." };
+    if (resultado.tipo === "codigo_repetido") {
+      return { ok: false, erro: `O código ${resultado.codigo} já é usado por outro imóvel.` };
+    }
     if (resultado.tipo === "duplicado") {
       return {
         ok: false,
@@ -235,6 +238,7 @@ export async function editarImovel(
     }
 
     const resultado = await atualizarImovel(id, paraFormularioAdmin(linha));
+    if (resultado.codigoRepetido) return { ok: false, erro: resultado.erro ?? "Código já usado." };
     if (!resultado.sucesso) throw new Error(resultado.erro);
   } catch (erro) {
     console.error("Erro ao editar imóvel (corretor):", (erro as Error).message);

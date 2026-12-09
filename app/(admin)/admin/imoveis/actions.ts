@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Finalidade } from "@/lib/types/imovel";
 import { gerarSlug } from "@/lib/utils/slug";
+import { codigoEmUso, ehConflitoDeCodigo, gravarComCodigo } from "@/lib/imoveis/codigo-servidor";
 
 export interface ImovelFormDados {
   codigo: string;
@@ -33,6 +34,7 @@ export interface ResultadoAcaoImovel {
   // im\u00f3vel duplicado foi criado) mas uma parte secund\u00e1ria falhou parcialmente
   // (ex.: nem todas as fotos puderam ser copiadas).
   aviso?: string;
+  codigoRepetido?: boolean; // o erro é de código já usado por outro imóvel
 }
 
 export interface ResultadoFotos {
@@ -73,49 +75,75 @@ function caminhoUnicoParaFoto(imovelId: string, nomeArquivo: string) {
     .slice(2)}.${extensao}`;
 }
 
+const mensagemCodigoRepetido = (codigo: string) =>
+  `O código ${codigo} já é usado por outro imóvel. Deixe em branco para gerar um automaticamente.`;
+
+// Código em branco: gera o próximo do prefixo da categoria (AP001, CA002...).
+// Código preenchido: é respeitado, desde que não repita.
 export async function criarImovel(
   dados: ImovelFormDados
 ): Promise<ResultadoAcaoImovel> {
   const supabase = createSupabaseServerClient();
 
-  const { data, error } = await supabase
-    .from("imoveis")
-    .insert({
-      codigo: dados.codigo || null,
-      titulo: dados.titulo,
-      descricao: dados.descricao || null,
-      finalidade: dados.finalidade,
-      tipo: dados.tipo,
-      cidade: dados.cidade,
-      bairro: dados.bairro,
-      preco: dados.preco,
-      preco_aluguel: dados.precoAluguel,
-      quartos: dados.quartos,
-      banheiros: dados.banheiros,
-      vagas: dados.vagas,
-      area_m2: dados.areaM2,
-      aceita_financiamento: dados.aceitaFinanciamento,
-      destaque: dados.destaque,
-      publicado: dados.publicado,
-      video_youtube_url: dados.videoYoutubeUrl || null,
-      slug: gerarSlug(dados.titulo, dados.codigo),
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    return { sucesso: false, erro: error.message };
+  let resultado;
+  try {
+    resultado = await gravarComCodigo<{ id: string }>(supabase, dados.tipo, dados.codigo, (codigo) =>
+      supabase
+        .from("imoveis")
+        .insert(linhaNovoImovel(dados, codigo))
+        .select("id")
+        .single()
+    );
+  } catch (erro) {
+    return { sucesso: false, erro: (erro as Error).message };
+  }
+  if (resultado.tipo === "codigo_repetido") {
+    return { sucesso: false, erro: mensagemCodigoRepetido(resultado.codigo), codigoRepetido: true };
   }
 
   revalidatePath("/admin/imoveis");
-  return { sucesso: true, id: data.id };
+  return { sucesso: true, id: resultado.dados?.id };
 }
 
+function linhaNovoImovel(dados: ImovelFormDados, codigo: string) {
+  return {
+    codigo,
+    titulo: dados.titulo,
+    descricao: dados.descricao || null,
+    finalidade: dados.finalidade,
+    tipo: dados.tipo,
+    cidade: dados.cidade,
+    bairro: dados.bairro,
+    preco: dados.preco,
+    preco_aluguel: dados.precoAluguel,
+    quartos: dados.quartos,
+    banheiros: dados.banheiros,
+    vagas: dados.vagas,
+    area_m2: dados.areaM2,
+    aceita_financiamento: dados.aceitaFinanciamento,
+    destaque: dados.destaque,
+    publicado: dados.publicado,
+    video_youtube_url: dados.videoYoutubeUrl || null,
+    slug: gerarSlug(dados.titulo, codigo),
+  };
+}
+
+// Mudar a categoria não muda o código. Um código digitado à mão não pode
+// repetir o de outro imóvel.
 export async function atualizarImovel(
   id: string,
   dados: ImovelFormDados
 ): Promise<ResultadoAcaoImovel> {
   const supabase = createSupabaseServerClient();
+
+  const codigo = dados.codigo?.trim();
+  try {
+    if (codigo && (await codigoEmUso(supabase, codigo, id))) {
+      return { sucesso: false, erro: mensagemCodigoRepetido(codigo), codigoRepetido: true };
+    }
+  } catch (erro) {
+    return { sucesso: false, erro: (erro as Error).message };
+  }
 
   const { error } = await supabase
     .from("imoveis")
@@ -141,6 +169,9 @@ export async function atualizarImovel(
     })
     .eq("id", id);
 
+  if (ehConflitoDeCodigo(error)) {
+    return { sucesso: false, erro: mensagemCodigoRepetido(codigo ?? ""), codigoRepetido: true };
+  }
   if (error) {
     return { sucesso: false, erro: error.message };
   }
@@ -154,7 +185,8 @@ export async function atualizarImovel(
 // pelo formulário, como condomínio/IPTU/endereço), exceto:
 //   - id/criado_em/atualizado_em: gerados de novo pelo banco.
 //   - titulo: recebe o sufixo " (cópia)".
-//   - codigo: fica em branco, pra não repetir o código do original.
+//   - codigo: recebe o próximo código automático da categoria (não repete o
+//     do original).
 //   - publicado: sempre começa como rascunho (false), mesmo se o original
 //     estivesse publicado.
 //   - slug: gerado de novo a partir do título com sufixo.
@@ -190,22 +222,28 @@ export async function duplicarImovel(id: string): Promise<ResultadoAcaoImovel> {
 
   const tituloCopia = `${titulo} (cópia)`;
 
-  const { data: novoImovel, error } = await supabase
-    .from("imoveis")
-    .insert({
-      ...restante,
-      titulo: tituloCopia,
-      codigo: null,
-      publicado: false,
-      // A cópia não entra na seleção dos portais (nem ocupa uma das vagas).
-      ...("anunciar_portais" in restante && { anunciar_portais: false }),
-      slug: gerarSlug(tituloCopia, ""),
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    return { sucesso: false, erro: error.message };
+  // Código novo automático, pelo prefixo da categoria do original.
+  let novoImovel: { id: string };
+  try {
+    const resultado = await gravarComCodigo<{ id: string }>(supabase, String(restante.tipo ?? ""), null, (codigo) =>
+      supabase
+        .from("imoveis")
+        .insert({
+          ...restante,
+          titulo: tituloCopia,
+          codigo,
+          publicado: false,
+          // A cópia não entra na seleção dos portais (nem ocupa uma das vagas).
+          ...("anunciar_portais" in restante && { anunciar_portais: false }),
+          slug: gerarSlug(tituloCopia, ""),
+        })
+        .select("id")
+        .single()
+    );
+    if (resultado.tipo !== "ok") throw new Error(mensagemCodigoRepetido(resultado.codigo));
+    novoImovel = resultado.dados;
+  } catch (erro) {
+    return { sucesso: false, erro: (erro as Error).message };
   }
 
   const aviso = await duplicarFotos(supabase, id, novoImovel.id);

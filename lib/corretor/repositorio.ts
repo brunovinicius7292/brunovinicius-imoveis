@@ -11,6 +11,7 @@ import { sugerirClientes, sugerirImoveis } from "@/lib/matching/compatibilidade"
 import { encontrarClientesDuplicados, encontrarImoveisDuplicados } from "@/lib/corretor/duplicados";
 import type { Linha } from "@/lib/corretor/validacao";
 import { gerarSlug } from "@/lib/utils/slug";
+import { gravarComCodigo } from "@/lib/imoveis/codigo-servidor";
 import { Cliente } from "@/lib/types/cliente";
 import { Imovel } from "@/lib/types/imovel";
 
@@ -98,11 +99,13 @@ export function cidadePadrao(imoveis: Pick<Imovel, "cidade">[]): string {
   return [...contagem].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
 }
 
+// Usado pelo cadastro rápido do app e pelo POST da API. Sem `codigo`, gera o
+// próximo do prefixo da categoria; com `codigo`, respeita se não repetir.
 export async function criarImovel(
   banco: Banco,
   linha: Linha,
   confirmarDuplicado: boolean
-): Promise<ResultadoCriacao<Imovel> | { tipo: "sem_cidade" }> {
+): Promise<ResultadoCriacao<Imovel> | { tipo: "sem_cidade" } | { tipo: "codigo_repetido"; codigo: string }> {
   const imoveis = await lerImoveis(banco);
 
   if (!confirmarDuplicado) {
@@ -116,24 +119,31 @@ export async function criarImovel(
   const cidade = (linha.cidade as string | undefined) ?? cidadePadrao(imoveis);
   if (!cidade) return { tipo: "sem_cidade" };
 
-  const { data, error } = await banco
-    .from("imoveis")
-    .insert({
-      quartos: 0,
-      banheiros: 0,
-      vagas: 0,
-      area_m2: 0,
-      aceita_financiamento: true,
-      destaque: false,
-      publicado: false,
-      ...linha,
-      cidade,
-      slug: gerarSlug(String(linha.titulo), String(linha.codigo ?? "")),
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-  return { tipo: "ok", id: data.id };
+  const resultado = await gravarComCodigo<{ id: string }>(
+    banco,
+    String(linha.tipo ?? ""),
+    linha.codigo as string | null | undefined,
+    (codigo) =>
+      banco
+        .from("imoveis")
+        .insert({
+          quartos: 0,
+          banheiros: 0,
+          vagas: 0,
+          area_m2: 0,
+          aceita_financiamento: true,
+          destaque: false,
+          publicado: false,
+          ...linha,
+          codigo,
+          cidade,
+          slug: gerarSlug(String(linha.titulo), codigo),
+        })
+        .select("id")
+        .single()
+  );
+  if (resultado.tipo === "codigo_repetido") return resultado;
+  return { tipo: "ok", id: resultado.dados.id };
 }
 
 export async function atualizarImovel(banco: Banco, id: string, linha: Linha) {

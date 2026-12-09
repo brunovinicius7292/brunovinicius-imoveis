@@ -207,7 +207,8 @@ describe("duplicarImovel", () => {
     fake.db.imoveis.push({
       id: "original-1",
       titulo: "Casa na praia",
-      codigo: "COD-1",
+      tipo: "Casa",
+      codigo: "CA001",
       publicado: true,
       slug: "casa-na-praia-cod-1",
       criado_em: "2026-01-01",
@@ -229,7 +230,8 @@ describe("duplicarImovel", () => {
 
     const copia = fake.db.imoveis.find((i) => i.id === resultado.id);
     expect(copia?.titulo).toBe("Casa na praia (cópia)");
-    expect(copia?.codigo).toBeNull();
+    // Código automático novo da mesma categoria, sem repetir o do original.
+    expect(copia?.codigo).toBe("CA002");
     expect(copia?.publicado).toBe(false);
     expect(copia?.preco).toBe(500000);
   });

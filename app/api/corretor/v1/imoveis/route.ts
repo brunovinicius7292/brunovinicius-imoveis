@@ -61,6 +61,8 @@ export const POST = rota(async (requisicao, banco) => {
 
   const resultado = await criarImovel(banco, validacao.linha, confirmar);
   if (resultado.tipo === "sem_cidade") throw invalido({ cidade: "é obrigatório" });
+  // Sem `codigo` no corpo, o código é gerado automaticamente (AP001, CA002...).
+  if (resultado.tipo === "codigo_repetido") throw invalido({ codigo: "já é usado por outro imóvel" });
   if (resultado.tipo === "duplicado") {
     throw new ErroApi(409, {
       erro: "duplicado",

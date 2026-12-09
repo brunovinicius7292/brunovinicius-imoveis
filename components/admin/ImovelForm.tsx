@@ -125,6 +125,8 @@ export default function ImovelForm({
             <input
               value={codigo}
               onChange={(e) => setCodigo(e.target.value)}
+              placeholder={modo === "criar" ? "Automático (ex.: AP001)" : undefined}
+              maxLength={50}
               className={classesInput}
             />
           </Campo>
