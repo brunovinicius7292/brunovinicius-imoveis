@@ -6,13 +6,15 @@ import LinkEditar from "@/components/corretor/LinkEditar";
 import MomentoCliente from "@/components/corretor/MomentoCliente";
 import { excluirClienteDoApp } from "@/app/corretor/actions";
 import { UsarClienteNoEnvio } from "@/components/corretor/BarraSelecao";
-import { CartaoImovel } from "@/components/corretor/Cartoes";
-import { resumirImovel } from "@/components/corretor/resumos";
+import HistoricoCliente from "@/components/corretor/HistoricoCliente";
+import RadarCliente from "@/components/corretor/RadarCliente";
 import { blocoFicha, botao, botaoClaro, cartao, colunaFicha, ficha } from "@/components/corretor/estilos";
 import { exigirCorretor } from "@/lib/corretor/sessao";
 import { filtrosDoCliente, paraParametros } from "@/lib/corretor/filtros-imoveis";
-import { buscarCliente, ehUuid, imoveisCompativeis } from "@/lib/corretor/repositorio";
-import { ROTULOS_CLASSIFICACAO } from "@/lib/matching/compatibilidade";
+import { buscarCliente, ehUuid, lerImoveis } from "@/lib/corretor/repositorio";
+import { opcoesParaAdicionar, resumirRadar } from "@/lib/corretor/radar";
+import { getAtividadesDoCliente } from "@/lib/supabase/atividades-admin";
+import { getRadarDoCliente } from "@/lib/supabase/compatibilidade-admin";
 import {
   formatarMinimo,
   ROTULOS_FINALIDADE_CLIENTE,
@@ -29,7 +31,12 @@ export default async function FichaCliente({ params }: { params: { id: string } 
   const cliente = ehUuid(params.id) ? await buscarCliente(banco, params.id) : null;
   if (!cliente) notFound();
 
-  const sugestoes = await imoveisCompativeis(banco, cliente);
+  // Mesmas consultas da tela do cliente no painel admin.
+  const [radar, imoveis, atividades] = await Promise.all([
+    getRadarDoCliente(cliente),
+    lerImoveis(banco),
+    getAtividadesDoCliente(cliente.id),
+  ]);
   const criterios = [
     ["Finalidade", ROTULOS_FINALIDADE_CLIENTE[cliente.finalidade]],
     ["Quartos (mín.)", formatarMinimo(cliente.quartosMin)],
@@ -73,21 +80,16 @@ export default async function FichaCliente({ params }: { params: { id: string } 
         </div>
 
         <div className={`${blocoFicha} order-5`}>
-          <section className="flex flex-col gap-3">
-            <h2 className="font-display text-lg font-semibold">Imóveis compatíveis ({sugestoes.length})</h2>
-            {sugestoes.length === 0 && (
-              <p className="text-sm text-navy-400">Nenhum imóvel publicado atende a este perfil.</p>
-            )}
-            <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
-              {sugestoes.map(({ item, classificacao, motivo }) => (
-                <CartaoImovel
-                  key={item.id}
-                  imovel={resumirImovel(item)}
-                  extra={`${ROTULOS_CLASSIFICACAO[classificacao]}: ${motivo}`}
-                />
-              ))}
-            </div>
-          </section>
+          {(cliente.momento === "fechado" || cliente.momento === "encerrado_sem_negocio") && (
+            <p className="text-sm text-navy-600">
+              Atendimento encerrado: novas sugestões automáticas ficam pausadas. Imóveis adicionados à mão continuam no radar.
+            </p>
+          )}
+          <RadarCliente
+            cliente={{ id: cliente.id, nome: cliente.nome, whatsapp: cliente.whatsapp }}
+            radar={resumirRadar(radar)}
+            opcoes={opcoesParaAdicionar(imoveis, radar)}
+          />
         </div>
       </div>
 
@@ -114,6 +116,10 @@ export default async function FichaCliente({ params }: { params: { id: string } 
         </div>
 
         <div className={`${blocoFicha} order-6`}>
+          <HistoricoCliente clienteId={cliente.id} atividades={atividades} />
+        </div>
+
+        <div className={`${blocoFicha} order-7`}>
           <ConfirmarExclusao
             rotulo="Excluir cliente"
             nome={cliente.nome}

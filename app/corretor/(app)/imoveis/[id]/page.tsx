@@ -13,12 +13,12 @@ import InterruptorPublicado from "@/components/corretor/InterruptorPublicado";
 import PainelPortaisImovel from "@/components/corretor/PainelPortaisImovel";
 import VideoImovel from "@/components/corretor/VideoImovel";
 import { CartaoCliente } from "@/components/corretor/Cartoes";
-import { resumirCliente } from "@/components/corretor/resumos";
 import { blocoFicha, botao, botaoClaro, cartao, colunaFicha, ficha } from "@/components/corretor/estilos";
 import { exigirCorretor } from "@/lib/corretor/sessao";
-import { buscarImovel, clientesCompativeis, ehUuid } from "@/lib/corretor/repositorio";
+import { buscarImovel, ehUuid } from "@/lib/corretor/repositorio";
+import { descreverItem, resumirClientesDoImovel } from "@/lib/corretor/radar";
+import { getClientesCompativeis } from "@/lib/supabase/compatibilidade-admin";
 import { getFotosDoImovel } from "@/lib/supabase/imoveis";
-import { ROTULOS_CLASSIFICACAO } from "@/lib/matching/compatibilidade";
 import { formatarDataHora } from "@/lib/utils/data";
 import { formatarMoeda, ROTULOS_FINALIDADE } from "@/lib/utils/preco";
 import { obterUrlImovel } from "@/lib/utils/site";
@@ -28,10 +28,12 @@ export default async function FichaImovel({ params }: { params: { id: string } }
   const imovel = ehUuid(params.id) ? await buscarImovel(banco, params.id) : null;
   if (!imovel) notFound();
 
-  const [sugestoes, fotos] = await Promise.all([
-    clientesCompativeis(banco, imovel),
+  const [compativeis, fotos] = await Promise.all([
+    // Mesma lista do admin: compatíveis pelo perfil e os ligados à mão.
+    getClientesCompativeis(imovel),
     getFotosDoImovel(imovel.id), // mesma consulta e ordem da página pública
   ]);
+  const sugestoes = resumirClientesDoImovel(compativeis);
   const publicado = imovel.publicado === true;
   const linkPublico = obterUrlImovel(imovel.slug);
 
@@ -86,21 +88,21 @@ export default async function FichaImovel({ params }: { params: { id: string } }
             {publicado && sugestoes.length > 0 && (
               <BotaoCopiar texto={linkPublico} rotulo="Copiar link do imóvel" />
             )}
-            {sugestoes.map(({ item, classificacao, motivo }) => (
-              <div key={item.id} className="flex flex-col gap-2">
-                <CartaoCliente
-                  cliente={resumirCliente(item)}
-                  extra={`${ROTULOS_CLASSIFICACAO[classificacao]}: ${motivo}`}
-                />
-                <BotaoEnviarImovel
-                  nome={item.nome}
-                  whatsapp={item.whatsapp}
-                  titulo={imovel.titulo}
-                  link={linkPublico}
-                  publicado={publicado}
-                />
-              </div>
-            ))}
+            <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+              {sugestoes.map((item) => (
+                <div key={item.id} className="flex flex-col gap-2">
+                  <CartaoCliente cliente={item} extra={descreverItem(item) || undefined} />
+                  <BotaoEnviarImovel
+                    nome={item.nome}
+                    whatsapp={item.whatsapp}
+                    titulo={imovel.titulo}
+                    link={linkPublico}
+                    publicado={publicado}
+                    registrar={{ clienteId: item.id, imovelId: imovel.id }}
+                  />
+                </div>
+              ))}
+            </div>
           </section>
         </div>
       </div>
