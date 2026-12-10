@@ -40,6 +40,40 @@ export async function registrarAtividade(
   return { sucesso: true };
 }
 
+// Corrige o texto de uma nota manual. Só notas (tipo "nota_manual") do
+// próprio cliente podem mudar: os demais registros do histórico são fatos
+// gravados pelas ações do Radar e ficam como estão. Usada pelo app do
+// corretor; o painel admin ainda não oferece edição.
+export async function editarNotaManual(
+  clienteId: string,
+  atividadeId: string,
+  descricao: string,
+  supabase = createSupabaseServerClient()
+): Promise<ResultadoAtividade> {
+  const texto = descricao.trim();
+  if (!texto) {
+    return { sucesso: false, erro: "Escreva uma nota antes de salvar." };
+  }
+
+  const { data, error } = await supabase
+    .from("cliente_atividades")
+    .update({ descricao: texto })
+    .eq("id", atividadeId)
+    .eq("cliente_id", clienteId)
+    .eq("tipo", "nota_manual")
+    .select("id");
+
+  if (error) {
+    console.error("Erro ao editar nota do cliente:", error.message);
+    return { sucesso: false, erro: error.message };
+  }
+  if (!data || data.length === 0) {
+    return { sucesso: false, erro: "Nota não encontrada." };
+  }
+
+  return { sucesso: true };
+}
+
 // Histórico completo de um cliente, mais recente primeiro, já com o
 // título/slug do imóvel relacionado (quando existir e ainda não tiver sido
 // excluído do estoque).
