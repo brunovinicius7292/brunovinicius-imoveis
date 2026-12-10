@@ -3,20 +3,27 @@ import BarraSelecao, { ClienteDaTelaProvider } from "@/components/corretor/Barra
 import { PortaisProvider } from "@/components/corretor/PortaisProvider";
 import { SelecaoProvider } from "@/components/public/SelecaoProvider";
 import { exigirCorretor } from "@/lib/corretor/sessao";
-import { lerIdsSelecionados } from "@/lib/portais/dados";
+import { lerIdsDestaques, lerIdsSelecionados } from "@/lib/portais/dados";
 
 export default async function LayoutProtegido({ children }: { children: React.ReactNode }) {
   const banco = await exigirCorretor();
-  // Seleção dos portais (só ids). Falha de leitura não derruba o app: os
-  // botões dos portais somem até a próxima carga.
-  const portais = await lerIdsSelecionados(banco).catch((erro) => {
-    console.error("Erro ao ler a seleção dos portais:", (erro as Error).message);
-    return null;
-  });
+  // Seleção e destaques dos portais (só ids). Falha de leitura não derruba o
+  // app: os botões dos portais somem até a próxima carga. Sem a coluna de
+  // destaque (migração pendente) só a caixinha de destaque some.
+  const [portais, destaques] = await Promise.all([
+    lerIdsSelecionados(banco).catch((erro) => {
+      console.error("Erro ao ler a seleção dos portais:", (erro as Error).message);
+      return null;
+    }),
+    lerIdsDestaques(banco).catch((erro) => {
+      console.error("Erro ao ler os destaques dos portais:", (erro as Error).message);
+      return null;
+    }),
+  ]);
 
   return (
     <SelecaoProvider chave="bruno-vinicius-imoveis:selecao-corretor">
-      <PortaisProvider selecionados={portais}>
+      <PortaisProvider selecionados={portais} destaques={destaques}>
         <ClienteDaTelaProvider>
           <Cabecalho />
           <MenuLateral />

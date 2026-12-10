@@ -11,6 +11,11 @@ import {
   normalizarCep,
 } from "@/lib/portais/vrsync";
 import { lerConfiguracaoFeed } from "@/lib/portais/configuracao";
+import {
+  LIMITE_DESTAQUES_PORTAIS,
+  PUBLICATION_TYPE_DESTAQUE,
+  PUBLICATION_TYPE_PADRAO,
+} from "@/lib/portais/limite";
 
 const NS = "http://www.vivareal.com/schemas/1.0/VRSync";
 const MB = 1024 * 1024;
@@ -43,6 +48,7 @@ export function imovelApto(mudancas: Partial<ImovelPortal> = {}): ImovelPortal {
     publicado: true,
     status: "disponivel",
     anunciarPortais: true,
+    destaquePortais: false,
     slug: "apartamento-goes-calmon-ap-101",
     videoYoutubeUrl: "https://youtu.be/dQw4w9WgXcQ",
     fotos: [1, 2, 3, 4, 5, 6].map((n) => jpg(n)),
@@ -351,6 +357,33 @@ describe("gerarXmlVrsync", () => {
     const fotos = [jpg(1, { legenda: 'Sala "ampla" & clara' }), jpg(2), jpg(3), jpg(4), jpg(5)];
     const doc = ler(gerar([imovelApto({ fotos })]));
     expect(doc.getElementsByTagName("Item")[0].getAttribute("caption")).toBe('Sala "ampla" & clara');
+  });
+
+  const tiposPorId = (xml: string) =>
+    Object.fromEntries(conferirRegras(ler(xml)).map((l) => [texto(l, "ListingID"), texto(l, "PublicationType")]));
+
+  it("PublicationType de destaque só para imóvel selecionado e em destaque; os outros vão como padrão", () => {
+    const xml = gerar([
+      imovelApto({ destaquePortais: true }),
+      imovelApto({ id: "b", codigo: "AP-2", slug: "b" }),
+      // Destaque sem estar selecionado não vale.
+      imovelApto({ id: "c", codigo: "AP-3", slug: "c", destaquePortais: true, anunciarPortais: false }),
+    ]);
+    expect(tiposPorId(xml)).toEqual({
+      "AP-101": PUBLICATION_TYPE_DESTAQUE,
+      "AP-2": PUBLICATION_TYPE_PADRAO,
+      "AP-3": PUBLICATION_TYPE_PADRAO,
+    });
+    expect(PUBLICATION_TYPE_DESTAQUE).not.toBe(PUBLICATION_TYPE_PADRAO);
+  });
+
+  it(`nunca manda mais de ${LIMITE_DESTAQUES_PORTAIS} destaques, mesmo que o banco tenha mais`, () => {
+    const imoveis = Array.from({ length: LIMITE_DESTAQUES_PORTAIS + 2 }, (_, i) =>
+      imovelApto({ id: `d${i}`, codigo: `D-${i}`, slug: `d${i}`, destaquePortais: true })
+    );
+    const tipos = Object.values(tiposPorId(gerar(imoveis)));
+    expect(tipos.filter((t) => t === PUBLICATION_TYPE_DESTAQUE)).toHaveLength(LIMITE_DESTAQUES_PORTAIS);
+    expect(tipos.filter((t) => t === PUBLICATION_TYPE_PADRAO)).toHaveLength(2);
   });
 });
 

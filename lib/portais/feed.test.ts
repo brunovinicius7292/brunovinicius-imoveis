@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { criarSupabaseFake, SupabaseFake } from "@/test/fakeSupabaseClient";
 import { gerarFeed } from "@/lib/portais/feed";
 import { lerConfiguracaoFeed } from "@/lib/portais/configuracao";
-import { LIMITE_ANUNCIOS_PORTAIS } from "@/lib/portais/limite";
+import { LIMITE_ANUNCIOS_PORTAIS, PUBLICATION_TYPE_DESTAQUE, PUBLICATION_TYPE_PADRAO } from "@/lib/portais/limite";
 import type { Banco } from "@/lib/corretor/repositorio";
 
 let fake: SupabaseFake;
@@ -64,6 +64,13 @@ beforeEach(() => {
 });
 
 const listingIds = (xml: string) => [...xml.matchAll(/<ListingID>([^<]+)<\/ListingID>/g)].map((m) => m[1]);
+// ListingID -> PublicationType de cada anúncio do XML.
+const tipos = (xml: string) =>
+  Object.fromEntries(
+    [...xml.matchAll(/<ListingID>([^<]+)<\/ListingID>[\s\S]*?<PublicationType>([^<]+)<\/PublicationType>/g)].map(
+      (m) => [m[1], m[2]]
+    )
+  );
 
 describe("gerarFeed", () => {
   it("só entram imóveis selecionados, publicados e completos", async () => {
@@ -83,6 +90,33 @@ describe("gerarFeed", () => {
     if (!resultado.ok) return;
     expect(listingIds(resultado.xml)).toEqual(["COD-1"]);
     expect(resultado.anuncios).toBe(1);
+  });
+
+  it("PublicationType de destaque só para os selecionados com destaque_portais; os outros vão como padrão", async () => {
+    fake.db.imoveis.push(
+      linha(1, { destaque_portais: true }),
+      linha(2, { destaque_portais: false }),
+      linha(3), // linha sem o campo (como antes da migração)
+      linha(4, { anunciar_portais: false, destaque_portais: true }) // destaque sem seleção: fora do feed
+    );
+    for (const n of [1, 2, 3, 4]) comFotos(`imovel-${n}`);
+    const resultado = await gerarFeed(banco(), config);
+    if (!resultado.ok) throw new Error("feed falhou");
+    expect(tipos(resultado.xml)).toEqual({
+      "COD-1": PUBLICATION_TYPE_DESTAQUE,
+      "COD-2": PUBLICATION_TYPE_PADRAO,
+      "COD-3": PUBLICATION_TYPE_PADRAO,
+    });
+  });
+
+  it("sem a coluna destaque_portais (migração pendente) o feed sai normal, todos como padrão", async () => {
+    fake.colunasAusentes.imoveis = ["destaque_portais"];
+    fake.db.imoveis.push(linha(1), linha(2));
+    comFotos("imovel-1");
+    comFotos("imovel-2");
+    const resultado = await gerarFeed(banco(), config);
+    if (!resultado.ok) throw new Error("feed falhou");
+    expect(tipos(resultado.xml)).toEqual({ "COD-1": PUBLICATION_TYPE_PADRAO, "COD-2": PUBLICATION_TYPE_PADRAO });
   });
 
   it("imóvel excluído some do feed", async () => {

@@ -28,6 +28,12 @@ export function ehColunaAusente(erro: { code?: string; message?: string } | null
   return erro.code === "42703" || erro.code === "PGRST204" || /anunciar_portais/.test(erro.message ?? "");
 }
 
+// Mesmo caso para a coluna destaque_portais (migração 20261210120000).
+export function ehColunaDestaqueAusente(erro: { code?: string; message?: string } | null | undefined): boolean {
+  if (!erro) return false;
+  return erro.code === "42703" || erro.code === "PGRST204" || /destaque_portais/.test(erro.message ?? "");
+}
+
 const numeroOuNulo = (valor: unknown) =>
   valor == null || valor === "" || !Number.isFinite(Number(valor)) ? null : Number(valor);
 
@@ -52,6 +58,8 @@ export function linhaParaImovelPortal(linha: any, fotos: FotoEntrada[]): ImovelP
     publicado: linha.publicado === true,
     status: linha.status ?? null,
     anunciarPortais: linha.anunciar_portais === true,
+    // Sem a coluna no banco (migração pendente) o valor não vem: sem destaque.
+    destaquePortais: linha.anunciar_portais === true && linha.destaque_portais === true,
     slug: String(linha.slug ?? ""),
     videoYoutubeUrl: linha.video_youtube_url ?? null,
     fotos,
@@ -138,6 +146,20 @@ export async function montarImoveisPortal(banco: Banco, linhas: any[]): Promise<
 export async function lerIdsSelecionados(banco: Banco): Promise<string[] | null> {
   const { data, error } = await banco.from("imoveis").select("id").eq("anunciar_portais", true);
   if (ehColunaAusente(error)) return null;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((linha: any) => String(linha.id));
+}
+
+// Ids em destaque. Só contam os que também estão selecionados (um destaque
+// esquecido em imóvel fora da seleção não ocupa vaga). `null`: a coluna
+// destaque_portais ainda não existe no banco.
+export async function lerIdsDestaques(banco: Banco): Promise<string[] | null> {
+  const { data, error } = await banco
+    .from("imoveis")
+    .select("id")
+    .eq("anunciar_portais", true)
+    .eq("destaque_portais", true);
+  if (ehColunaDestaqueAusente(error)) return null;
   if (error) throw new Error(error.message);
   return (data ?? []).map((linha: any) => String(linha.id));
 }

@@ -20,6 +20,11 @@ import {
   USA_AREA_DO_TERRENO,
 } from "@/lib/portais/tipos-portal";
 import type { ConfiguracaoFeed } from "@/lib/portais/configuracao";
+import {
+  LIMITE_DESTAQUES_PORTAIS,
+  PUBLICATION_TYPE_DESTAQUE,
+  PUBLICATION_TYPE_PADRAO,
+} from "@/lib/portais/limite";
 import { extrairIdYoutube } from "@/lib/utils/youtube";
 
 export const TITULO_MIN = 10;
@@ -57,6 +62,7 @@ export interface ImovelPortal {
   publicado: boolean;
   status: string | null;
   anunciarPortais: boolean;
+  destaquePortais: boolean; // destaque do plano; só vale junto com anunciarPortais
   slug: string;
   videoYoutubeUrl: string | null;
   fotos: FotoEntrada[]; // na ordem do app; a primeira é a capa
@@ -263,7 +269,11 @@ export interface AnuncioFeed {
   urlPublica: string; // página do imóvel no site
 }
 
-function listingXml({ imovel, avaliacao, urlPublica }: AnuncioFeed, config: ConfiguracaoFeed & { email: string }): string {
+function listingXml(
+  { imovel, avaliacao, urlPublica }: AnuncioFeed,
+  config: ConfiguracaoFeed & { email: string },
+  publicationType: string
+): string {
   const tipo = avaliacao.tipoPortal!;
   const fotos = avaliacao.fotosValidas;
   const capa = imovel.fotos[0];
@@ -274,7 +284,7 @@ function listingXml({ imovel, avaliacao, urlPublica }: AnuncioFeed, config: Conf
   add(`      <ListingID>${escaparXml(imovel.codigo!.trim())}</ListingID>`);
   add(`      <Title>${cdata(imovel.titulo.trim())}</Title>`);
   add(`      <TransactionType>${TRANSACAO[imovel.finalidade]}</TransactionType>`);
-  add("      <PublicationType>STANDARD</PublicationType>");
+  add(`      <PublicationType>${escaparXml(publicationType)}</PublicationType>`);
   add(`      <DetailViewUrl>${escaparXml(urlPublica)}</DetailViewUrl>`);
 
   add("      <Media>");
@@ -360,8 +370,18 @@ export function gerarXmlVrsync(
     ...(config.telefone ? [`    <Telephone>${escaparXml(config.telefone)}</Telephone>`] : []),
     "  </Header>",
   ];
+  // Destaque só para imóvel selecionado e marcado como destaque, e nunca mais
+  // que LIMITE_DESTAQUES_PORTAIS (o servidor já confere; aqui é a garantia).
+  let destaques = 0;
+  const tipos = aptos.map(({ imovel }) => {
+    if (!imovel.anunciarPortais || !imovel.destaquePortais || destaques >= LIMITE_DESTAQUES_PORTAIS) {
+      return PUBLICATION_TYPE_PADRAO;
+    }
+    destaques++;
+    return PUBLICATION_TYPE_DESTAQUE;
+  });
   const corpo = aptos.length
-    ? ["  <Listings>", ...aptos.map((anuncio) => listingXml(anuncio, config)), "  </Listings>"]
+    ? ["  <Listings>", ...aptos.map((anuncio, i) => listingXml(anuncio, config, tipos[i])), "  </Listings>"]
     : ["  <Listings></Listings>"];
   return [...cabecalho, ...corpo, "</ListingDataFeed>", ""].join("\n");
 }

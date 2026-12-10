@@ -1,5 +1,6 @@
 import BotaoAnunciarPortais from "@/components/corretor/BotaoAnunciarPortais";
 import BotaoCopiar from "@/components/corretor/BotaoCopiar";
+import CaixaDestaque, { ContadorDestaques } from "@/components/corretor/CaixaDestaque";
 import CampoCep from "@/components/corretor/CampoCep";
 import SituacaoPortais from "@/components/corretor/SituacaoPortais";
 import { CartaoImovel, ImovelResumo } from "@/components/corretor/Cartoes";
@@ -38,6 +39,7 @@ function ItemPortal({ anuncio, feedAtivo }: { anuncio: AnuncioFeed; feedAtivo: b
         <SituacaoPortais avaliacao={avaliacao} selecionado={imovel.anunciarPortais} feedAtivo={feedAtivo} />
         {faltaCep && !avaliacao.semFoto && <CampoCep id={imovel.id} cep={imovel.cep} />}
         <BotaoAnunciarPortais id={imovel.id} publicado={imovel.publicado} temFoto={!avaliacao.semFoto} />
+        <CaixaDestaque id={imovel.id} />
       </div>
     </div>
   );
@@ -104,6 +106,7 @@ export default async function Portais() {
           .
           {selecionados.length >= LIMITE_ANUNCIOS_PORTAIS && " Limite atingido: remova um para incluir outro."}
         </p>
+        <ContadorDestaques />
         {selecionados.length === 0 && (
           <p className="text-sm text-navy-400">Nenhum imóvel selecionado. Escolha na lista abaixo.</p>
         )}

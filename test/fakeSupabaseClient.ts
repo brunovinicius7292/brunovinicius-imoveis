@@ -5,7 +5,7 @@
 import { vi } from "vitest";
 
 type Linha = Record<string, any>;
-type Resultado = { data: any; error: { message: string } | null; count?: number };
+type Resultado = { data: any; error: { message: string; code?: string } | null; count?: number };
 
 // Subconjunto dos operadores do PostgREST, com a semântica do Postgres: nulo
 // nunca satisfaz comparação e datas são comparadas como instantes.
@@ -70,13 +70,18 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
   // onde ".select()" só pede quais colunas voltar — a operação continua
   // sendo insert/update (mesma semântica do supabase-js real).
   private operacaoTravada = false;
+  private usadas: string[] = [];
 
   constructor(
     private tabela: Linha[],
-    private gerarId: () => string
+    private gerarId: () => string,
+    // Colunas que "ainda não existem" (migração pendente): consulta que usa
+    // uma delas falha como no Postgres (42703).
+    private ausentes: { tabela: string; colunas: () => string[] } = { tabela: "", colunas: () => [] }
   ) {}
 
-  select(_colunas?: string, opcoes?: { count?: "exact" }) {
+  select(colunas?: string, opcoes?: { count?: "exact" }) {
+    if (colunas && colunas !== "*") this.usadas.push(...colunas.split(",").map((c) => c.trim()));
     if (opcoes?.count) this.contar = true;
     if (!this.operacaoTravada) {
       this.operacao = "select";
@@ -87,12 +92,14 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
     this.operacao = "insert";
     this.operacaoTravada = true;
     this.payload = payload;
+    for (const registro of Array.isArray(payload) ? payload : [payload]) this.usadas.push(...Object.keys(registro ?? {}));
     return this;
   }
   update(payload: any) {
     this.operacao = "update";
     this.operacaoTravada = true;
     this.payload = payload;
+    for (const registro of Array.isArray(payload) ? payload : [payload]) this.usadas.push(...Object.keys(registro ?? {}));
     return this;
   }
   delete() {
@@ -101,6 +108,7 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
     return this;
   }
   eq(coluna: string, valor: any) {
+    this.usadas.push(coluna);
     this.filtros.push((linha) => linha[coluna] === valor);
     return this;
   }
@@ -115,10 +123,12 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
   }
   // Só o caso usado: "não é true" (inclui nulo).
   not(coluna: string, _operador: "is", valor: boolean) {
+    this.usadas.push(coluna);
     this.filtros.push((linha) => linha[coluna] !== valor);
     return this;
   }
   filter(coluna: string, operador: string, valor: any) {
+    this.usadas.push(coluna);
     this.filtros.push((linha) => comparar(linha, coluna, operador, valor));
     return this;
   }
@@ -153,6 +163,10 @@ class FakeQueryBuilder implements PromiseLike<Resultado> {
   }
 
   private executar(): Resultado {
+    const ausente = this.usadas.find((coluna) => this.ausentes.colunas().includes(coluna));
+    if (ausente) {
+      return { data: null, error: { code: "42703", message: `column ${this.ausentes.tabela}.${ausente} does not exist` } };
+    }
     if (this.operacao === "select") {
       let linhas = this.aplicarFiltros(this.tabela);
 
@@ -242,6 +256,8 @@ export interface SupabaseFake {
   };
   db: Record<string, Linha[]>;
   storage: typeof storageFns;
+  // Ex.: fake.colunasAusentes.imoveis = ["destaque_portais"].
+  colunasAusentes: Record<string, string[]>;
 }
 
 type ResultadoStorage<T> = { data: T | null; error: { message: string } | null };
@@ -280,6 +296,7 @@ export function criarSupabaseFake(): SupabaseFake {
     imovel_fotos: [],
   };
 
+  const colunasAusentes: Record<string, string[]> = {};
   let contador = 0;
   const gerarId = () => `id-${++contador}`;
 
@@ -288,7 +305,7 @@ export function criarSupabaseFake(): SupabaseFake {
   const client = {
     from(tabela: string) {
       if (!db[tabela]) db[tabela] = [];
-      return new FakeQueryBuilder(db[tabela], gerarId);
+      return new FakeQueryBuilder(db[tabela], gerarId, { tabela, colunas: () => colunasAusentes[tabela] ?? [] });
     },
     storage: {
       from(_bucket: string) {
@@ -297,5 +314,5 @@ export function criarSupabaseFake(): SupabaseFake {
     },
   };
 
-  return { client, db, storage: storageFns };
+  return { client, db, storage: storageFns, colunasAusentes };
 }
