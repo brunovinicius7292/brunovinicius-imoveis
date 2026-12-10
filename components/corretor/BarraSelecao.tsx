@@ -88,7 +88,7 @@ export default function BarraSelecao() {
       {/* reserva espaço para a barra não cobrir o fim da página */}
       <div aria-hidden className="h-40" />
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-navy-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_16px_rgba(7,20,41,0.12)]">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t lg:left-60 border-navy-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_16px_rgba(7,20,41,0.12)]">
         <div className="mx-auto flex max-w-xl flex-col gap-2">
           <p className="text-center text-base font-semibold">
             {total} {total === 1 ? "selecionado" : "selecionados"}

@@ -118,92 +118,98 @@ export default function FormImovel({
   }
 
   return (
-    <form onSubmit={enviar} onChange={() => setResultado(null)} className="flex flex-col gap-4">
-      <Campo label="Título" obrigatorio>
-        <input required maxLength={200} value={titulo} onChange={(e) => setTitulo(e.target.value)} className={campo} />
-      </Campo>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo label="Finalidade">
-          <select value={finalidade} onChange={(e) => setFinalidade(e.target.value)} className={campo}>
-            <option value="venda">Venda</option>
-            <option value="aluguel">Aluguel</option>
-          </select>
+    <form onSubmit={enviar} onChange={() => setResultado(null)} className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+      <div className="flex flex-col gap-4">
+        <Campo label="Título" obrigatorio>
+          <input required maxLength={200} value={titulo} onChange={(e) => setTitulo(e.target.value)} className={campo} />
         </Campo>
-        <Campo label="Categoria" obrigatorio>
-          <select required value={tipo} onChange={(e) => setTipo(e.target.value)} className={campo}>
-            <option value="">Escolha</option>
-            {sugestoes.tipos.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </Campo>
-        <Campo label="Bairro" obrigatorio>
-          <input required list="bairros" value={bairro} onChange={(e) => setBairro(e.target.value)} className={campo} />
-        </Campo>
-        <Campo label="Cidade" obrigatorio>
-          <input required list="cidades" value={cidade} onChange={(e) => setCidade(e.target.value)} className={campo} />
-        </Campo>
-        <Campo label="Preço (R$)" obrigatorio>
-          <input required inputMode="numeric" value={preco} onChange={(e) => setPreco(e.target.value)} className={campo} />
-        </Campo>
-        <Campo label="Área (m²)">
-          <input inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} className={campo} />
-        </Campo>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo label="Finalidade">
+            <select value={finalidade} onChange={(e) => setFinalidade(e.target.value)} className={campo}>
+              <option value="venda">Venda</option>
+              <option value="aluguel">Aluguel</option>
+            </select>
+          </Campo>
+          <Campo label="Categoria" obrigatorio>
+            <select required value={tipo} onChange={(e) => setTipo(e.target.value)} className={campo}>
+              <option value="">Escolha</option>
+              {sugestoes.tipos.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Bairro" obrigatorio>
+            <input required list="bairros" value={bairro} onChange={(e) => setBairro(e.target.value)} className={campo} />
+          </Campo>
+          <Campo label="Cidade" obrigatorio>
+            <input required list="cidades" value={cidade} onChange={(e) => setCidade(e.target.value)} className={campo} />
+          </Campo>
+          <Campo label="Preço (R$)" obrigatorio>
+            <input required inputMode="numeric" value={preco} onChange={(e) => setPreco(e.target.value)} className={campo} />
+          </Campo>
+          <Campo label="Área (m²)">
+            <input inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} className={campo} />
+          </Campo>
+        </div>
+        <datalist id="bairros">
+          {sugestoes.bairros.map((b) => (
+            <option key={b} value={b} />
+          ))}
+        </datalist>
+        <datalist id="cidades">
+          {sugestoes.cidades.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        <div className="grid grid-cols-3 gap-3">
+          <Campo label="Quartos">
+            <input inputMode="numeric" value={quartos} onChange={(e) => setQuartos(e.target.value)} className={campo} />
+          </Campo>
+          <Campo label="Banheiros">
+            <input inputMode="numeric" value={banheiros} onChange={(e) => setBanheiros(e.target.value)} className={campo} />
+          </Campo>
+          <Campo label="Vagas">
+            <input inputMode="numeric" value={vagas} onChange={(e) => setVagas(e.target.value)} className={campo} />
+          </Campo>
+        </div>
       </div>
-      <datalist id="bairros">
-        {sugestoes.bairros.map((b) => (
-          <option key={b} value={b} />
-        ))}
-      </datalist>
-      <datalist id="cidades">
-        {sugestoes.cidades.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
-      <div className="grid grid-cols-3 gap-3">
-        <Campo label="Quartos">
-          <input inputMode="numeric" value={quartos} onChange={(e) => setQuartos(e.target.value)} className={campo} />
+      <div className="flex flex-col gap-4">
+        <Campo label="Descrição">
+          <textarea rows={5} maxLength={10000} value={descricao} onChange={(e) => setDescricao(e.target.value)} className={campo} />
         </Campo>
-        <Campo label="Banheiros">
-          <input inputMode="numeric" value={banheiros} onChange={(e) => setBanheiros(e.target.value)} className={campo} />
+        <Campo label="Link do YouTube (opcional)">
+          <input type="url" inputMode="url" maxLength={300} placeholder="https://youtu.be/..." value={video} onChange={(e) => setVideo(e.target.value)} className={campo} />
         </Campo>
-        <Campo label="Vagas">
-          <input inputMode="numeric" value={vagas} onChange={(e) => setVagas(e.target.value)} className={campo} />
+        <Campo label="Fotos (a primeira vira a capa)">
+          <input type="file" accept="image/*" multiple onChange={(e) => setFotos(Array.from(e.target.files ?? []))} className={campo} />
         </Campo>
-      </div>
-      <Campo label="Descrição">
-        <textarea rows={5} maxLength={10000} value={descricao} onChange={(e) => setDescricao(e.target.value)} className={campo} />
-      </Campo>
-      <Campo label="Link do YouTube (opcional)">
-        <input type="url" inputMode="url" maxLength={300} placeholder="https://youtu.be/..." value={video} onChange={(e) => setVideo(e.target.value)} className={campo} />
-      </Campo>
-      <Campo label="Fotos (a primeira vira a capa)">
-        <input type="file" accept="image/*" multiple onChange={(e) => setFotos(Array.from(e.target.files ?? []))} className={campo} />
-      </Campo>
-      <label className="flex min-h-[48px] items-center justify-between text-base font-medium">
-        Publicado
-        <input type="checkbox" role="switch" checked={publicado} onChange={(e) => setPublicado(e.target.checked)} className="h-7 w-7" />
-      </label>
+        <label className="flex min-h-[48px] items-center justify-between text-base font-medium">
+          Publicado
+          <input type="checkbox" role="switch" checked={publicado} onChange={(e) => setPublicado(e.target.checked)} className="h-7 w-7" />
+        </label>
 
-      {salvando && enviadas !== null && fotos.length > 0 && (
-        <Progresso enviadas={enviadas} total={fotos.length} />
-      )}
-      {resultado && "erro" in resultado && (
-        <p role="alert" className="text-sm text-red-600">{resultado.erro}</p>
-      )}
-      {resultado && "duplicados" in resultado ? (
-        <AlertaDuplicado
-          titulo="Já existe imóvel com este título e preço."
-          base="/corretor/imoveis"
-          itens={resultado.duplicados}
-          ocupado={salvando}
-          aoConfirmar={() => salvar(true)}
-        />
-      ) : (
-        <button type="submit" disabled={salvando} className={botao}>
-          {salvando ? "Salvando..." : "Salvar imóvel"}
-        </button>
-      )}
+      </div>
+      <div className="flex flex-col gap-4 lg:col-span-2 lg:max-w-md">
+        {salvando && enviadas !== null && fotos.length > 0 && (
+          <Progresso enviadas={enviadas} total={fotos.length} />
+        )}
+        {resultado && "erro" in resultado && (
+          <p role="alert" className="text-sm text-red-600">{resultado.erro}</p>
+        )}
+        {resultado && "duplicados" in resultado ? (
+          <AlertaDuplicado
+            titulo="Já existe imóvel com este título e preço."
+            base="/corretor/imoveis"
+            itens={resultado.duplicados}
+            ocupado={salvando}
+            aoConfirmar={() => salvar(true)}
+          />
+        ) : (
+          <button type="submit" disabled={salvando} className={botao}>
+            {salvando ? "Salvando..." : "Salvar imóvel"}
+          </button>
+        )}
+      </div>
     </form>
   );
 }

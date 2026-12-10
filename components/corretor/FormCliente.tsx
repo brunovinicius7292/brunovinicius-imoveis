@@ -130,106 +130,112 @@ export default function FormCliente({ sugestoes, cliente }: { sugestoes: string[
 
   return (
     // Alterar um campo descarta o alerta: a checagem de duplicado roda de novo.
-    <form onSubmit={enviar} onChange={() => setResultado(null)} className="flex flex-col gap-4">
-      <Campo label="Nome" obrigatorio>
-        <input required maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} className={campo} />
-      </Campo>
-      <Campo label="WhatsApp" obrigatorio>
-        <input required type="tel" inputMode="tel" placeholder="(73) 99999-8888" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className={campo} />
-      </Campo>
-      <Campo label="Finalidade">
-        <select value={finalidade} onChange={(e) => setFinalidade(e.target.value)} className={campo}>
-          <option value="venda">Venda</option>
-          <option value="aluguel">Aluguel</option>
-        </select>
-      </Campo>
-
-      <fieldset>
-        <legend className="mb-1 text-sm font-medium text-navy-700">Interesse</legend>
-        <div className="flex flex-wrap gap-2">
-          {opcoesTipo.map((tipo) => {
-            const ativo = tipos.some((t) => mesmo(t, tipo));
-            return (
-              <button
-                key={tipo}
-                type="button"
-                aria-pressed={ativo}
-                onClick={() => setTipos(ativo ? tipos.filter((t) => !mesmo(t, tipo)) : [...tipos, tipo])}
-                className={chip(ativo)}
-              >
-                {tipo}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2 flex gap-2">
-          <input
-            value={novoTipo}
-            maxLength={60}
-            onChange={(e) => setNovoTipo(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              adicionarTipo();
-            }}
-            placeholder="Outro tipo"
-            aria-label="Outro tipo de imóvel"
-            className={campo}
-          />
-          <button type="button" onClick={adicionarTipo} className={`${botaoClaro} !w-auto shrink-0`}>
-            Adicionar
-          </button>
-        </div>
-      </fieldset>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Campo label="Valor mínimo (R$)">
-          <input inputMode="numeric" value={valorMin} onChange={(e) => setValorMin(e.target.value)} className={campo} />
+    <form onSubmit={enviar} onChange={() => setResultado(null)} className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+      <div className="flex flex-col gap-4">
+        <Campo label="Nome" obrigatorio>
+          <input required maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} className={campo} />
         </Campo>
-        <Campo label="Valor máximo (R$)">
-          <input inputMode="numeric" value={valorMax} onChange={(e) => setValorMax(e.target.value)} className={campo} />
+        <Campo label="WhatsApp" obrigatorio>
+          <input required type="tel" inputMode="tel" placeholder="(73) 99999-8888" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className={campo} />
         </Campo>
-        <Campo label="Pagamento">
-          <select value={pagamento} onChange={(e) => setPagamento(e.target.value)} className={campo}>
-            {Object.entries(ROTULOS_PAGAMENTO).map(([v, r]) => (
-              <option key={v} value={v}>{r}</option>
-            ))}
+        <Campo label="Finalidade">
+          <select value={finalidade} onChange={(e) => setFinalidade(e.target.value)} className={campo}>
+            <option value="venda">Venda</option>
+            <option value="aluguel">Aluguel</option>
           </select>
         </Campo>
-        <Campo label="Financiamento">
-          <select value={financiamento} onChange={(e) => setFinanciamento(e.target.value)} className={campo}>
-            {Object.entries(ROTULOS_FINANCIAMENTO).map(([v, r]) => (
-              <option key={v} value={v}>{r}</option>
-            ))}
-          </select>
-        </Campo>
-      </div>
 
-      <Opcoes rotulo="Quartos (mínimo)" valor={quartos} aoMudar={setQuartos} opcoes={[[0, "Tanto faz"], [1, "1+"], [2, "2+"], [3, "3+"]]} />
-      <Opcoes rotulo="Vagas (mínimo)" valor={vagas} aoMudar={setVagas} opcoes={[[0, "Tanto faz"], [1, "1+"], [2, "2+"]]} />
-      <Opcoes rotulo="Temperatura" valor={temperatura} aoMudar={setTemperatura} opcoes={Object.entries(ROTULOS_TEMPERATURA)} />
-      <Campo label="Observações">
-        <textarea rows={4} maxLength={5000} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={campo} />
-      </Campo>
-
-      {cliente ? (
-        <BarraSalvar
-          salvando={salvando}
-          erro={resultado && "erro" in resultado ? resultado.erro : undefined}
-          alerta={alerta}
-        />
-      ) : (
-        <>
-          {resultado && "erro" in resultado && (
-            <p role="alert" className="text-sm text-red-600">{resultado.erro}</p>
-          )}
-          {alerta ?? (
-            <button type="submit" disabled={salvando} className={botao}>
-              {salvando ? "Salvando..." : "Salvar cliente"}
+        <fieldset>
+          <legend className="mb-1 text-sm font-medium text-navy-700">Interesse</legend>
+          <div className="flex flex-wrap gap-2">
+            {opcoesTipo.map((tipo) => {
+              const ativo = tipos.some((t) => mesmo(t, tipo));
+              return (
+                <button
+                  key={tipo}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => setTipos(ativo ? tipos.filter((t) => !mesmo(t, tipo)) : [...tipos, tipo])}
+                  className={chip(ativo)}
+                >
+                  {tipo}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input
+              value={novoTipo}
+              maxLength={60}
+              onChange={(e) => setNovoTipo(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                adicionarTipo();
+              }}
+              placeholder="Outro tipo"
+              aria-label="Outro tipo de imóvel"
+              className={campo}
+            />
+            <button type="button" onClick={adicionarTipo} className={`${botaoClaro} !w-auto shrink-0`}>
+              Adicionar
             </button>
-          )}
-        </>
-      )}
+          </div>
+        </fieldset>
+
+      </div>
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Campo label="Valor mínimo (R$)">
+            <input inputMode="numeric" value={valorMin} onChange={(e) => setValorMin(e.target.value)} className={campo} />
+          </Campo>
+          <Campo label="Valor máximo (R$)">
+            <input inputMode="numeric" value={valorMax} onChange={(e) => setValorMax(e.target.value)} className={campo} />
+          </Campo>
+          <Campo label="Pagamento">
+            <select value={pagamento} onChange={(e) => setPagamento(e.target.value)} className={campo}>
+              {Object.entries(ROTULOS_PAGAMENTO).map(([v, r]) => (
+                <option key={v} value={v}>{r}</option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Financiamento">
+            <select value={financiamento} onChange={(e) => setFinanciamento(e.target.value)} className={campo}>
+              {Object.entries(ROTULOS_FINANCIAMENTO).map(([v, r]) => (
+                <option key={v} value={v}>{r}</option>
+              ))}
+            </select>
+          </Campo>
+        </div>
+
+        <Opcoes rotulo="Quartos (mínimo)" valor={quartos} aoMudar={setQuartos} opcoes={[[0, "Tanto faz"], [1, "1+"], [2, "2+"], [3, "3+"]]} />
+        <Opcoes rotulo="Vagas (mínimo)" valor={vagas} aoMudar={setVagas} opcoes={[[0, "Tanto faz"], [1, "1+"], [2, "2+"]]} />
+        <Opcoes rotulo="Temperatura" valor={temperatura} aoMudar={setTemperatura} opcoes={Object.entries(ROTULOS_TEMPERATURA)} />
+        <Campo label="Observações">
+          <textarea rows={4} maxLength={5000} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={campo} />
+        </Campo>
+
+      </div>
+      <div className="flex flex-col gap-4 lg:col-span-2 lg:max-w-md">
+        {cliente ? (
+          <BarraSalvar
+            salvando={salvando}
+            erro={resultado && "erro" in resultado ? resultado.erro : undefined}
+            alerta={alerta}
+          />
+        ) : (
+          <>
+            {resultado && "erro" in resultado && (
+              <p role="alert" className="text-sm text-red-600">{resultado.erro}</p>
+            )}
+            {alerta ?? (
+              <button type="submit" disabled={salvando} className={botao}>
+                {salvando ? "Salvando..." : "Salvar cliente"}
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </form>
   );
 }

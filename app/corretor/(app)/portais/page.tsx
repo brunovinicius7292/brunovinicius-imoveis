@@ -77,7 +77,7 @@ export default async function Portais() {
         <p className="text-sm text-navy-600">OLX, ZAP Imóveis e Viva Real (Grupo OLX), pelo feed VRSync.</p>
       </div>
 
-      <section className={`${cartao} flex flex-col gap-2`} aria-label="Endereço do feed">
+      <section className={`${cartao} flex flex-col gap-2 lg:max-w-3xl`} aria-label="Endereço do feed">
         <p className="text-sm font-semibold text-navy-700">Endereço do feed (para o Canal Pro)</p>
         <p className="break-all text-base text-navy-900">{urlFeed}</p>
         <BotaoCopiar texto={urlFeed} rotulo="Copiar endereço do feed" />
@@ -107,9 +107,11 @@ export default async function Portais() {
         {selecionados.length === 0 && (
           <p className="text-sm text-navy-400">Nenhum imóvel selecionado. Escolha na lista abaixo.</p>
         )}
-        {selecionados.map((anuncio) => (
-          <ItemPortal key={anuncio.imovel.id} anuncio={anuncio} feedAtivo={feedAtivo} />
-        ))}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {selecionados.map((anuncio) => (
+            <ItemPortal key={anuncio.imovel.id} anuncio={anuncio} feedAtivo={feedAtivo} />
+          ))}
+        </div>
       </section>
 
       <section className="flex flex-col gap-3" aria-label="Publicados para selecionar">
@@ -118,9 +120,11 @@ export default async function Portais() {
           Aptos primeiro ({aptosParaSelecionar}), depois os que estão mais perto de cumprir as regras.
         </p>
         {candidatos.length === 0 && <p className="text-sm text-navy-400">Nenhum outro imóvel publicado.</p>}
-        {candidatos.map((anuncio) => (
-          <ItemPortal key={anuncio.imovel.id} anuncio={anuncio} feedAtivo={feedAtivo} />
-        ))}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {candidatos.map((anuncio) => (
+            <ItemPortal key={anuncio.imovel.id} anuncio={anuncio} feedAtivo={feedAtivo} />
+          ))}
+        </div>
       </section>
     </div>
   );

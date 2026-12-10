@@ -1,4 +1,4 @@
-import { Cabecalho } from "@/components/corretor/Navegacao";
+import { Cabecalho, MenuLateral } from "@/components/corretor/Navegacao";
 import BarraSelecao, { ClienteDaTelaProvider } from "@/components/corretor/BarraSelecao";
 import { PortaisProvider } from "@/components/corretor/PortaisProvider";
 import { SelecaoProvider } from "@/components/public/SelecaoProvider";
@@ -19,9 +19,14 @@ export default async function LayoutProtegido({ children }: { children: React.Re
       <PortaisProvider selecionados={portais}>
         <ClienteDaTelaProvider>
           <Cabecalho />
-          <main className="mx-auto max-w-xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4">
-            {children}
-          </main>
+          <MenuLateral />
+          {/* Celular: uma coluna estreita. A partir de 1024 px: menu à esquerda
+              e o conteúdo aproveita a largura. */}
+          <div className="lg:pl-60">
+            <main className="mx-auto max-w-xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4 lg:max-w-6xl lg:px-8 lg:pt-8">
+              {children}
+            </main>
+          </div>
           <BarraSelecao />
         </ClienteDaTelaProvider>
       </PortaisProvider>

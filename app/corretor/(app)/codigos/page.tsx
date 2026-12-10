@@ -15,7 +15,7 @@ export default async function RenumerarCodigos() {
   const previa = [...itens.filter((i) => i.muda), ...itens.filter((i) => !i.muda)].slice(0, LIMITE_PREVIA);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:max-w-3xl">
       <div>
         <h1 className="font-display text-2xl font-semibold">Renumerar códigos</h1>
         <p className="text-sm text-navy-600">

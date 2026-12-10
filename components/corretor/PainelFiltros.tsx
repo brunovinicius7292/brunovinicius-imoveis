@@ -5,6 +5,7 @@ import { FormEvent, useState } from "react";
 import { Campo } from "@/components/ui/CampoFormulario";
 import { botao, botaoClaro, campo } from "@/components/corretor/estilos";
 import { lerNumero } from "@/components/corretor/numero";
+import { useEscFecha } from "@/components/corretor/teclado";
 import { semAcentos } from "@/lib/corretor/busca";
 import type { FiltrosImovel, FinalidadeBusca } from "@/lib/corretor/filtros-imoveis";
 import { formatarMoeda } from "@/lib/utils/preco";
@@ -31,14 +32,18 @@ export default function PainelFiltros({
   aoAplicar,
   aoLimpar,
   aoFechar,
+  embutido = false,
 }: {
   filtros: FiltrosImovel;
   categorias: string[];
   bairros: string[];
   aoAplicar: (filtros: FiltrosImovel) => void;
   aoLimpar: () => void;
-  aoFechar: () => void;
+  aoFechar?: () => void;
+  // No computador os filtros ficam sempre visíveis ao lado da lista.
+  embutido?: boolean;
 }) {
+  useEscFecha(() => aoFechar?.(), !embutido && !!aoFechar);
   const inicial = (valor: number | boolean | undefined) => (valor == null ? "" : String(valor));
   const [finalidade, setFinalidade] = useState<string>(filtros.finalidade ?? "");
   const [categoria, setCategoria] = useState(filtros.categoria ?? "");
@@ -76,10 +81,9 @@ export default function PainelFiltros({
   const minimos = (atual: string) =>
     [...new Set([...MINIMOS, ...(atual ? [Number(atual)] : [])])].sort((a, b) => a - b);
 
-  return (
-    <div role="dialog" aria-modal="true" aria-label="Filtros" className="fixed inset-0 z-30 overflow-y-auto bg-neutral-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+  const formulario = (
       <form onSubmit={enviar} className="mx-auto flex w-full max-w-xl flex-col gap-3">
-        <h2 className="font-display text-xl font-semibold">Filtros</h2>
+        <h2 className={`font-display font-semibold ${embutido ? "text-lg" : "text-xl"}`}>Filtros</h2>
 
         <Campo label="Finalidade">
           <select value={finalidade} onChange={(e) => setFinalidade(e.target.value)} className={campo}>
@@ -152,17 +156,36 @@ export default function PainelFiltros({
           </p>
         )}
         <button type="submit" disabled={faixaInvertida} className={botao}>
-          Ver imóveis
+          {embutido ? "Aplicar filtros" : "Ver imóveis"}
         </button>
-        <div className="grid grid-cols-2 gap-2">
+        {embutido ? (
           <button type="button" onClick={aoLimpar} className={botaoClaro}>
             Limpar filtros
           </button>
-          <button type="button" onClick={aoFechar} className={botaoClaro}>
-            Fechar
-          </button>
-        </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={aoLimpar} className={botaoClaro}>
+              Limpar filtros
+            </button>
+            <button type="button" onClick={aoFechar} className={botaoClaro}>
+              Fechar
+            </button>
+          </div>
+        )}
       </form>
+  );
+
+  if (embutido) {
+    return (
+      <section aria-label="Filtros" className="rounded-2xl border border-navy-100 bg-white p-4">
+        {formulario}
+      </section>
+    );
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Filtros" className="fixed inset-0 z-30 overflow-y-auto bg-neutral-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+      {formulario}
     </div>
   );
 }

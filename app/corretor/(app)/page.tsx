@@ -11,7 +11,7 @@ export default async function InicioCorretor() {
 
   return (
     <div className="flex flex-col gap-6">
-      <nav className="grid grid-cols-2 gap-3">
+      <nav className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Link href="/corretor/clientes" className={`${botao} min-h-[88px] text-center`}>Buscar cliente</Link>
         <Link href="/corretor/imoveis" className={`${botao} min-h-[88px] text-center`}>Buscar imóvel</Link>
         <Link href="/corretor/imoveis/novo" className={`${botaoClaro} min-h-[88px] text-center`}>Cadastrar imóvel</Link>
@@ -24,19 +24,21 @@ export default async function InicioCorretor() {
         </Link>
       </nav>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold">Clientes recentes</h2>
-        {clientes.slice(0, 5).map((c) => (
-          <CartaoCliente key={c.id} cliente={resumirCliente(c)} />
-        ))}
-      </section>
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-lg font-semibold">Clientes recentes</h2>
+          {clientes.slice(0, 5).map((c) => (
+            <CartaoCliente key={c.id} cliente={resumirCliente(c)} />
+          ))}
+        </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold">Imóveis recentes</h2>
-        {imoveis.slice(0, 5).map((i) => (
-          <CartaoImovel key={i.id} imovel={resumirImovel(i)} portais />
-        ))}
-      </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-lg font-semibold">Imóveis recentes</h2>
+          {imoveis.slice(0, 5).map((i) => (
+            <CartaoImovel key={i.id} imovel={resumirImovel(i)} portais />
+          ))}
+        </section>
+      </div>
     </div>
   );
 }

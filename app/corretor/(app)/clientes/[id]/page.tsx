@@ -8,7 +8,7 @@ import { excluirClienteDoApp } from "@/app/corretor/actions";
 import { UsarClienteNoEnvio } from "@/components/corretor/BarraSelecao";
 import { CartaoImovel } from "@/components/corretor/Cartoes";
 import { resumirImovel } from "@/components/corretor/resumos";
-import { botao, botaoClaro, cartao } from "@/components/corretor/estilos";
+import { blocoFicha, botao, botaoClaro, cartao, colunaFicha, ficha } from "@/components/corretor/estilos";
 import { exigirCorretor } from "@/lib/corretor/sessao";
 import { filtrosDoCliente, paraParametros } from "@/lib/corretor/filtros-imoveis";
 import { buscarCliente, ehUuid, imoveisCompativeis } from "@/lib/corretor/repositorio";
@@ -43,71 +43,89 @@ export default async function FichaCliente({ params }: { params: { id: string } 
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={ficha}>
       <UsarClienteNoEnvio id={cliente.id} nome={cliente.nome} whatsapp={cliente.whatsapp} />
-      <div>
-        <h1 className="font-display text-2xl font-semibold">{cliente.nome}</h1>
-        <p className="text-base text-navy-600">{formatarWhatsapp(cliente.whatsapp)}</p>
-        <p className="text-xs text-navy-400">Cadastrado em {formatarDataHora(cliente.criadoEm)}</p>
+      <div className={colunaFicha}>
+        <div className={`${blocoFicha} order-1`}>
+          <div>
+            <h1 className="font-display text-2xl font-semibold">{cliente.nome}</h1>
+            <p className="text-base text-navy-600">{formatarWhatsapp(cliente.whatsapp)}</p>
+            <p className="text-xs text-navy-400">Cadastrado em {formatarDataHora(cliente.criadoEm)}</p>
+          </div>
+        </div>
+
+        <div className={`${blocoFicha} order-3`}>
+          <dl className={`${cartao} grid grid-cols-2 gap-3 xl:grid-cols-3`}>
+            {criterios.map(([rotulo, valor]) => (
+              <div key={rotulo}>
+                <dt className="text-xs uppercase text-navy-400">{rotulo}</dt>
+                <dd className="text-base">{valor}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {cliente.observacoes && (
+            <div className={cartao}>
+              <h2 className="text-xs uppercase text-navy-400">Observações</h2>
+              <p className="whitespace-pre-wrap text-base">{cliente.observacoes}</p>
+            </div>
+          )}
+        </div>
+
+        <div className={`${blocoFicha} order-5`}>
+          <section className="flex flex-col gap-3">
+            <h2 className="font-display text-lg font-semibold">Imóveis compatíveis ({sugestoes.length})</h2>
+            {sugestoes.length === 0 && (
+              <p className="text-sm text-navy-400">Nenhum imóvel publicado atende a este perfil.</p>
+            )}
+            <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
+              {sugestoes.map(({ item, classificacao, motivo }) => (
+                <CartaoImovel
+                  key={item.id}
+                  imovel={resumirImovel(item)}
+                  extra={`${ROTULOS_CLASSIFICACAO[classificacao]}: ${motivo}`}
+                />
+              ))}
+            </div>
+          </section>
+        </div>
       </div>
 
-      <a href={linkWhatsapp(cliente.whatsapp)} target="_blank" rel="noopener noreferrer" className={botao}>
-        Abrir conversa
-      </a>
-      <BotaoCopiar texto={normalizarWhatsapp(cliente.whatsapp)} rotulo="Copiar WhatsApp" />
-      <LinkEditar href={`/corretor/clientes/${cliente.id}/editar`} className={botaoClaro}>
-        Editar dados
-      </LinkEditar>
-      <MomentoCliente
-        id={cliente.id}
-        momento={cliente.momento}
-        motivo={cliente.motivoEncerramento}
-      />
-
-      <dl className={`${cartao} grid grid-cols-2 gap-3`}>
-        {criterios.map(([rotulo, valor]) => (
-          <div key={rotulo}>
-            <dt className="text-xs uppercase text-navy-400">{rotulo}</dt>
-            <dd className="text-base">{valor}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {cliente.observacoes && (
-        <div className={cartao}>
-          <h2 className="text-xs uppercase text-navy-400">Observações</h2>
-          <p className="whitespace-pre-wrap text-base">{cliente.observacoes}</p>
-        </div>
-      )}
-
-      <Link href={`/corretor/imoveis?${paraParametros(filtrosDoCliente(cliente))}`} className={botaoClaro}>
-        Buscar imóveis para este cliente
-      </Link>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold">Imóveis compatíveis ({sugestoes.length})</h2>
-        {sugestoes.length === 0 && (
-          <p className="text-sm text-navy-400">Nenhum imóvel publicado atende a este perfil.</p>
-        )}
-        {sugestoes.map(({ item, classificacao, motivo }) => (
-          <CartaoImovel
-            key={item.id}
-            imovel={resumirImovel(item)}
-            extra={`${ROTULOS_CLASSIFICACAO[classificacao]}: ${motivo}`}
+      <div className={colunaFicha}>
+        <div className={`${blocoFicha} order-2`}>
+          <a href={linkWhatsapp(cliente.whatsapp)} target="_blank" rel="noopener noreferrer" className={botao}>
+            Abrir conversa
+          </a>
+          <BotaoCopiar texto={normalizarWhatsapp(cliente.whatsapp)} rotulo="Copiar WhatsApp" />
+          <LinkEditar href={`/corretor/clientes/${cliente.id}/editar`} className={botaoClaro}>
+            Editar dados
+          </LinkEditar>
+          <MomentoCliente
+            id={cliente.id}
+            momento={cliente.momento}
+            motivo={cliente.motivoEncerramento}
           />
-        ))}
-      </section>
+        </div>
 
-      <ConfirmarExclusao
-        rotulo="Excluir cliente"
-        nome={cliente.nome}
-        avisos={[
-          "O cadastro é apagado de vez.",
-          "Favoritos, imóveis ocultos, marcações de enviado e o histórico de atividades vão junto.",
-          "Links de seleção já enviados continuam abrindo.",
-        ]}
-        excluir={excluirClienteDoApp.bind(null, cliente.id)}
-      />
+        <div className={`${blocoFicha} order-4`}>
+          <Link href={`/corretor/imoveis?${paraParametros(filtrosDoCliente(cliente))}`} className={botaoClaro}>
+            Buscar imóveis para este cliente
+          </Link>
+        </div>
+
+        <div className={`${blocoFicha} order-6`}>
+          <ConfirmarExclusao
+            rotulo="Excluir cliente"
+            nome={cliente.nome}
+            avisos={[
+              "O cadastro é apagado de vez.",
+              "Favoritos, imóveis ocultos, marcações de enviado e o histórico de atividades vão junto.",
+              "Links de seleção já enviados continuam abrindo.",
+            ]}
+            excluir={excluirClienteDoApp.bind(null, cliente.id)}
+          />
+        </div>
+      </div>
     </div>
   );
 }

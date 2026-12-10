@@ -114,90 +114,96 @@ export default function FormEditarImovel({
   );
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4">
-      <h1 className="font-display text-xl font-semibold">Editar imóvel</h1>
-      <Campo label="Título" obrigatorio>
-        <input required maxLength={200} {...texto("titulo")} />
-      </Campo>
-      <Campo label="Código">
-        <input maxLength={50} {...texto("codigo")} />
-      </Campo>
-      <Campo label="Finalidade" obrigatorio>
-        <select value={valores.finalidade} onChange={(e) => mudar("finalidade", e.target.value as Finalidade)} className={campo}>
-          {Object.entries(ROTULOS_FINALIDADE).map(([v, r]) => (
-            <option key={v} value={v}>{r}</option>
-          ))}
-        </select>
-      </Campo>
-      <Campo label="Categoria" obrigatorio>
-        <input required maxLength={100} list="categorias" {...texto("tipo")} />
-      </Campo>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo label="Cidade" obrigatorio>
-          <input required maxLength={100} list="cidades" {...texto("cidade")} />
+    <form onSubmit={enviar} className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+      <h1 className="font-display text-xl font-semibold lg:col-span-2">Editar imóvel</h1>
+      <div className="flex flex-col gap-4">
+        <Campo label="Título" obrigatorio>
+          <input required maxLength={200} {...texto("titulo")} />
         </Campo>
-        <Campo label="Bairro" obrigatorio>
-          <input required maxLength={100} list="bairros" {...texto("bairro")} />
+        <Campo label="Código">
+          <input maxLength={50} {...texto("codigo")} />
         </Campo>
-        <Campo label={valores.finalidade === "aluguel" ? "Aluguel (R$)" : "Venda (R$)"} obrigatorio>
-          <input required inputMode="decimal" {...texto("preco")} />
+        <Campo label="Finalidade" obrigatorio>
+          <select value={valores.finalidade} onChange={(e) => mudar("finalidade", e.target.value as Finalidade)} className={campo}>
+            {Object.entries(ROTULOS_FINALIDADE).map(([v, r]) => (
+              <option key={v} value={v}>{r}</option>
+            ))}
+          </select>
         </Campo>
-        {vendaEAluguel && (
-          <Campo label="Aluguel (R$)" obrigatorio>
-            <input required inputMode="decimal" {...texto("precoAluguel")} />
+        <Campo label="Categoria" obrigatorio>
+          <input required maxLength={100} list="categorias" {...texto("tipo")} />
+        </Campo>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo label="Cidade" obrigatorio>
+            <input required maxLength={100} list="cidades" {...texto("cidade")} />
           </Campo>
-        )}
-        <Campo label="Área (m²)" obrigatorio>
-          <input required inputMode="decimal" {...texto("areaM2")} />
-        </Campo>
+          <Campo label="Bairro" obrigatorio>
+            <input required maxLength={100} list="bairros" {...texto("bairro")} />
+          </Campo>
+          <Campo label={valores.finalidade === "aluguel" ? "Aluguel (R$)" : "Venda (R$)"} obrigatorio>
+            <input required inputMode="decimal" {...texto("preco")} />
+          </Campo>
+          {vendaEAluguel && (
+            <Campo label="Aluguel (R$)" obrigatorio>
+              <input required inputMode="decimal" {...texto("precoAluguel")} />
+            </Campo>
+          )}
+          <Campo label="Área (m²)" obrigatorio>
+            <input required inputMode="decimal" {...texto("areaM2")} />
+          </Campo>
+        </div>
+        <datalist id="categorias">
+          {sugestoes.tipos.map((t) => <option key={t} value={t} />)}
+        </datalist>
+        <datalist id="cidades">
+          {sugestoes.cidades.map((c) => <option key={c} value={c} />)}
+        </datalist>
+        <datalist id="bairros">
+          {sugestoes.bairros.map((b) => <option key={b} value={b} />)}
+        </datalist>
+        <div className="grid grid-cols-3 gap-3">
+          <Campo label="Quartos">
+            <input inputMode="numeric" {...texto("quartos")} />
+          </Campo>
+          <Campo label="Banheiros">
+            <input inputMode="numeric" {...texto("banheiros")} />
+          </Campo>
+          <Campo label="Vagas">
+            <input inputMode="numeric" {...texto("vagas")} />
+          </Campo>
+        </div>
       </div>
-      <datalist id="categorias">
-        {sugestoes.tipos.map((t) => <option key={t} value={t} />)}
-      </datalist>
-      <datalist id="cidades">
-        {sugestoes.cidades.map((c) => <option key={c} value={c} />)}
-      </datalist>
-      <datalist id="bairros">
-        {sugestoes.bairros.map((b) => <option key={b} value={b} />)}
-      </datalist>
-      <div className="grid grid-cols-3 gap-3">
-        <Campo label="Quartos">
-          <input inputMode="numeric" {...texto("quartos")} />
+      <div className="flex flex-col gap-4">
+        <Campo label="Descrição">
+          <textarea rows={8} maxLength={10000} value={valores.descricao} onChange={(e) => mudar("descricao", e.target.value)} className={campo} />
         </Campo>
-        <Campo label="Banheiros">
-          <input inputMode="numeric" {...texto("banheiros")} />
+        <Campo label="Vídeo do YouTube">
+          <input type="url" inputMode="url" maxLength={300} placeholder="https://youtu.be/..." value={valores.video} onChange={(e) => mudar("video", e.target.value)} className={campo} />
         </Campo>
-        <Campo label="Vagas">
-          <input inputMode="numeric" {...texto("vagas")} />
-        </Campo>
-      </div>
-      <Campo label="Descrição">
-        <textarea rows={8} maxLength={10000} value={valores.descricao} onChange={(e) => mudar("descricao", e.target.value)} className={campo} />
-      </Campo>
-      <Campo label="Vídeo do YouTube">
-        <input type="url" inputMode="url" maxLength={300} placeholder="https://youtu.be/..." value={valores.video} onChange={(e) => mudar("video", e.target.value)} className={campo} />
-      </Campo>
-      <div className={cartao}>
-        {interruptor("Publicado no site", valores.publicado, (v) => mudar("publicado", v))}
-        {interruptor("Destaque", valores.destaque, (v) => mudar("destaque", v))}
-        {interruptor("Não aceita financiamento", !valores.aceitaFinanciamento, (v) => mudar("aceitaFinanciamento", !v))}
-      </div>
+        <div className={cartao}>
+          {interruptor("Publicado no site", valores.publicado, (v) => mudar("publicado", v))}
+          {interruptor("Destaque", valores.destaque, (v) => mudar("destaque", v))}
+          {interruptor("Não aceita financiamento", !valores.aceitaFinanciamento, (v) => mudar("aceitaFinanciamento", !v))}
+        </div>
 
-      <BarraSalvar
-        salvando={salvando}
-        erro={resultado && "erro" in resultado ? resultado.erro : undefined}
-        alerta={
-          resultado && "duplicados" in resultado ? (
-            <AlertaDuplicado
-              titulo="Já existe outro imóvel com este título e preço."
-              base="/corretor/imoveis"
-              itens={resultado.duplicados}
-              ocupado={salvando}
-              aoConfirmar={() => salvar(true)}
-            />
-          ) : undefined
-        }
-      />
+      </div>
+      <div className="lg:col-span-2">
+        <BarraSalvar
+          salvando={salvando}
+          erro={resultado && "erro" in resultado ? resultado.erro : undefined}
+          alerta={
+            resultado && "duplicados" in resultado ? (
+              <AlertaDuplicado
+                titulo="Já existe outro imóvel com este título e preço."
+                base="/corretor/imoveis"
+                itens={resultado.duplicados}
+                ocupado={salvando}
+                aoConfirmar={() => salvar(true)}
+              />
+            ) : undefined
+          }
+        />
+      </div>
     </form>
   );
 }

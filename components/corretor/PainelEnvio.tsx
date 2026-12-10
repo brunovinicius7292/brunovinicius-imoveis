@@ -6,6 +6,7 @@
 // servidor no meio.
 import { useEffect, useState } from "react";
 import { botao, botaoClaro, campo } from "@/components/corretor/estilos";
+import { useEscFecha } from "@/components/corretor/teclado";
 import { listarClientesParaEnvio } from "@/app/corretor/actions";
 import { clienteCorrespondeBusca } from "@/lib/corretor/busca";
 import {
@@ -111,6 +112,7 @@ export default function PainelEnvio({
     setEtapa({ nome: "opcoes" });
     setQ("");
   }
+  useEscFecha(voltar);
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Enviar seleção" className="fixed inset-0 z-30 flex flex-col overflow-y-auto bg-neutral-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">

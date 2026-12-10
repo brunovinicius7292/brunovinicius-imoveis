@@ -122,7 +122,7 @@ export default function FotosImovel({
       {aviso && (
         <p
           role={aviso.erro ? "alert" : "status"}
-          className={`sticky top-16 z-10 rounded-xl p-3 text-center text-sm font-semibold ${
+          className={`sticky top-16 z-10 rounded-xl lg:top-4 p-3 text-center text-sm font-semibold ${
             aviso.erro ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800"
           }`}
         >
@@ -130,7 +130,7 @@ export default function FotosImovel({
         </p>
       )}
 
-      <ol className="flex flex-col gap-4">
+      <ol className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {lista.map((foto, indice) => (
           <li key={foto.id} aria-label={`Foto ${indice + 1}`} className={`${cartao} flex flex-col gap-2`}>
             <Miniatura fotoCapaUrl={foto.url} alt={foto.legenda || `Foto ${indice + 1}`} className="h-48 w-full rounded-xl" largura={640} />

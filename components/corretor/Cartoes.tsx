@@ -2,7 +2,7 @@ import Link from "next/link";
 import BotaoAnunciarPortais from "@/components/corretor/BotaoAnunciarPortais";
 import BotaoSelecionar from "@/components/corretor/BotaoSelecionar";
 import Miniatura from "@/components/corretor/Miniatura";
-import { cartao } from "@/components/corretor/estilos";
+import { cartao, cartaoLink } from "@/components/corretor/estilos";
 import { formatarDataHora } from "@/lib/utils/data";
 import { formatarMoeda, ROTULOS_FINALIDADE } from "@/lib/utils/preco";
 import { formatarWhatsapp } from "@/lib/utils/whatsapp";
@@ -33,7 +33,7 @@ export interface ImovelResumo {
 
 export function CartaoCliente({ cliente, extra }: { cliente: ClienteResumo; extra?: string }) {
   return (
-    <Link href={`/corretor/clientes/${cliente.id}`} className={`${cartao} block active:bg-navy-50`}>
+    <Link href={`/corretor/clientes/${cliente.id}`} className={`${cartao} ${cartaoLink} block active:bg-navy-50`}>
       <p className="text-base font-semibold text-navy-900">{cliente.nome}</p>
       <p className="text-sm text-navy-600">
         {formatarWhatsapp(cliente.whatsapp)} · {ROTULOS_FINALIDADE[cliente.finalidade]}
@@ -61,8 +61,8 @@ export function CartaoImovel({
       : imovel.preco;
 
   return (
-    <div className={`${cartao} flex flex-col gap-3`}>
-    <Link href={`/corretor/imoveis/${imovel.id}`} className="flex gap-3 active:opacity-70">
+    <div className={`${cartao} flex flex-col gap-3 transition [@media(hover:hover)]:hover:border-navy-300`}>
+    <Link href={`/corretor/imoveis/${imovel.id}`} className="group flex gap-3 rounded-lg active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
       <Miniatura
         fotoCapaUrl={imovel.fotoCapaUrl}
         videoYoutubeUrl={imovel.videoYoutubeUrl}
@@ -71,7 +71,7 @@ export function CartaoImovel({
         largura={256}
       />
       <div className="min-w-0">
-        <p className="truncate text-base font-semibold text-navy-900">{imovel.titulo}</p>
+        <p className="truncate text-base font-semibold text-navy-900 [@media(hover:hover)]:group-hover:underline">{imovel.titulo}</p>
         <p className="text-sm text-navy-600">
           {preco != null ? formatarMoeda(preco) : "Aluguel sem valor"} · {imovel.bairro}
         </p>

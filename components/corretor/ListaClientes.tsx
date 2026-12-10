@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CartaoCliente, ClienteResumo } from "@/components/corretor/Cartoes";
 import { campo, chip } from "@/components/corretor/estilos";
+import { useAtalhoBusca } from "@/components/corretor/teclado";
 import { clienteCorrespondeBusca } from "@/lib/corretor/busca";
 
 export default function ListaClientes({ clientes }: { clientes: ClienteResumo[] }) {
   const [q, setQ] = useState("");
   const [ordem, setOrdem] = useState<"recentes" | "nome">("recentes");
+  const busca = useRef<HTMLInputElement>(null);
+  useAtalhoBusca(busca);
 
   // A lista já chega do mais recente para o mais antigo.
   const filtrados = clientes.filter((c) => clienteCorrespondeBusca(c, q));
@@ -16,7 +19,9 @@ export default function ListaClientes({ clientes }: { clientes: ClienteResumo[] 
   return (
     <div className="flex flex-col gap-3">
       <input
+        ref={busca}
         autoFocus
+        aria-keyshortcuts="/"
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
@@ -33,9 +38,11 @@ export default function ListaClientes({ clientes }: { clientes: ClienteResumo[] 
         </button>
       </div>
       <p className="text-sm text-navy-400">{filtrados.length} cliente(s)</p>
-      {filtrados.map((cliente) => (
-        <CartaoCliente key={cliente.id} cliente={cliente} />
-      ))}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        {filtrados.map((cliente) => (
+          <CartaoCliente key={cliente.id} cliente={cliente} />
+        ))}
+      </div>
     </div>
   );
 }

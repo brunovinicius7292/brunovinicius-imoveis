@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { botaoClaro, campo } from "@/components/corretor/estilos";
 import { useSelecao } from "@/components/public/SelecaoProvider";
+import { useEscFecha } from "@/components/corretor/teclado";
 
 export default function ConfirmarExclusao({
   rotulo,
@@ -25,6 +26,13 @@ export default function ConfirmarExclusao({
   const [excluindo, setExcluindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const confirmado = palavra.trim().toUpperCase() === "EXCLUIR";
+
+  function cancelar() {
+    setAberto(false);
+    setPalavra("");
+    setErro(null);
+  }
+  useEscFecha(cancelar, aberto && !excluindo);
 
   async function aoConfirmar() {
     setExcluindo(true);
@@ -80,11 +88,7 @@ export default function ConfirmarExclusao({
       <button
         type="button"
         disabled={excluindo}
-        onClick={() => {
-          setAberto(false);
-          setPalavra("");
-          setErro(null);
-        }}
+        onClick={cancelar}
         className={botaoClaro}
       >
         Cancelar
