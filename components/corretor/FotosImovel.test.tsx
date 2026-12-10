@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import FotosImovel from "@/components/corretor/FotosImovel";
 
@@ -44,6 +44,30 @@ describe("fotos no app", () => {
     expect(acoes.ordenarFotos).toHaveBeenLastCalledWith("i1", ["a", "b", "c"]);
     await usuario.click(naFoto(3, "Mover para o início (capa)"));
     expect(acoes.ordenarFotos).toHaveBeenLastCalledWith("i1", ["c", "a", "b"]);
+  });
+
+  it("arrastar uma foto (computador) manda a ordem completa", async () => {
+    montar();
+    const transferencia = { setData: vi.fn(), effectAllowed: "", dropEffect: "" };
+    const alca = screen.getByLabelText("Arrastar foto 3");
+    expect(alca.getAttribute("draggable")).toBe("true");
+    fireEvent.dragStart(alca, { dataTransfer: transferencia });
+    const primeira = screen.getByRole("listitem", { name: "Foto 1" });
+    fireEvent.dragOver(primeira, { dataTransfer: transferencia });
+    fireEvent.drop(primeira, { dataTransfer: transferencia });
+    await waitFor(() => expect(acoes.ordenarFotos).toHaveBeenCalledWith("i1", ["c", "a", "b"]));
+    expect(await screen.findByText("Capa atualizada.")).toBeTruthy();
+  });
+
+  it("soltar na mesma foto ou algo vindo de fora não grava", () => {
+    montar();
+    const transferencia = { setData: vi.fn(), effectAllowed: "", dropEffect: "" };
+    const segunda = screen.getByRole("listitem", { name: "Foto 2" });
+    // Arquivo arrastado do computador: nenhuma foto foi pega.
+    fireEvent.drop(segunda, { dataTransfer: transferencia });
+    fireEvent.dragStart(screen.getByLabelText("Arrastar foto 2"), { dataTransfer: transferencia });
+    fireEvent.drop(segunda, { dataTransfer: transferencia });
+    expect(acoes.ordenarFotos).not.toHaveBeenCalled();
   });
 
   it("apagar pede confirmação", async () => {

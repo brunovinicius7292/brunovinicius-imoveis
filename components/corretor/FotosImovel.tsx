@@ -1,8 +1,9 @@
 "use client";
 
-// Fotos do imóvel no celular: adicionar, apagar, substituir, ordenar com
-// botões, escolher a capa e escrever a legenda. Cada ação grava na hora.
-import { ChangeEvent, useEffect, useState } from "react";
+// Fotos do imóvel: adicionar, apagar, substituir, ordenar com botões (celular)
+// ou arrastando a foto (computador), escolher a capa e escrever a legenda.
+// Cada ação grava na hora.
+import { ChangeEvent, DragEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdicionarFotos from "@/components/corretor/AdicionarFotos";
 import Miniatura from "@/components/corretor/Miniatura";
@@ -35,6 +36,9 @@ export default function FotosImovel({
   const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ erro: boolean; texto: string } | null>(null);
+  // Arrastar e soltar (mouse): posição da foto pega e da foto sob o cursor.
+  const [arrastando, setArrastando] = useState<number | null>(null);
+  const [alvo, setAlvo] = useState<number | null>(null);
   useEffect(() => setLista(fotos), [fotos]);
 
   const pendente = (foto: FotoDoImovel) =>
@@ -59,6 +63,32 @@ export default function FotosImovel({
     setLista(nova);
     const ok = await executar(() => ordenarFotos(imovelId, nova.map((f) => f.id)), sucesso);
     if (!ok) setLista(anterior);
+  }
+
+  function pegar(evento: DragEvent, indice: number) {
+    evento.dataTransfer.effectAllowed = "move";
+    evento.dataTransfer.setData("text/plain", lista[indice].id);
+    setArrastando(indice);
+  }
+
+  function passarPor(evento: DragEvent, indice: number) {
+    if (arrastando === null) return; // arquivo ou texto vindo de fora
+    evento.preventDefault();
+    evento.dataTransfer.dropEffect = "move";
+    if (alvo !== indice) setAlvo(indice);
+  }
+
+  function soltar(evento: DragEvent, indice: number) {
+    evento.preventDefault();
+    const origem = arrastando;
+    soltarTudo();
+    if (origem === null || origem === indice || ocupado) return;
+    reordenar(moverItem(lista, origem, indice), indice === 0 ? "Capa atualizada." : "Ordem salva.");
+  }
+
+  function soltarTudo() {
+    setArrastando(null);
+    setAlvo(null);
   }
 
   function apagar(foto: FotoDoImovel, posicao: number) {
@@ -114,6 +144,11 @@ export default function FotosImovel({
       <h1 className="font-display text-xl font-semibold">Fotos do imóvel</h1>
       <AdicionarFotos imovelId={imovelId} />
       {lista.length === 0 && <p className="text-navy-400">Nenhuma foto ainda.</p>}
+      {lista.length > 1 && (
+        <p className="hidden text-sm text-navy-600 lg:block">
+          Arraste uma foto pela imagem para mudar a ordem. A primeira é a capa.
+        </p>
+      )}
       {lista.length > 0 && !temLegenda && (
         <p className="text-sm text-amber-700">
           As legendas ficam disponíveis depois de atualizar o banco de dados.
@@ -132,8 +167,26 @@ export default function FotosImovel({
 
       <ol className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {lista.map((foto, indice) => (
-          <li key={foto.id} aria-label={`Foto ${indice + 1}`} className={`${cartao} flex flex-col gap-2`}>
-            <Miniatura fotoCapaUrl={foto.url} alt={foto.legenda || `Foto ${indice + 1}`} className="h-48 w-full rounded-xl" largura={640} />
+          <li
+            key={foto.id}
+            aria-label={`Foto ${indice + 1}`}
+            onDragOver={(e) => passarPor(e, indice)}
+            onDrop={(e) => soltar(e, indice)}
+            className={`${cartao} flex flex-col gap-2 transition ${arrastando === indice ? "opacity-40" : ""} ${
+              alvo === indice && arrastando !== indice ? "ring-2 ring-gold-400" : ""
+            }`}
+          >
+            {/* Só a imagem é a alça: arrastar dentro da legenda continua selecionando texto. */}
+            <div
+              draggable={!ocupado && lista.length > 1}
+              onDragStart={(e) => pegar(e, indice)}
+              onDragEnd={soltarTudo}
+              aria-label={`Arrastar foto ${indice + 1}`}
+              title="Arraste para mudar a ordem"
+              className={lista.length > 1 ? "lg:cursor-grab lg:active:cursor-grabbing" : undefined}
+            >
+              <Miniatura fotoCapaUrl={foto.url} alt={foto.legenda || `Foto ${indice + 1}`} className="h-48 w-full rounded-xl" largura={640} />
+            </div>
             <p className="text-sm font-semibold">
               {indice + 1} de {lista.length}
               {indice === 0 && <span className="ml-2 rounded-full bg-gold-400 px-2 py-0.5 text-xs">Capa</span>}
